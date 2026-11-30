@@ -22,6 +22,7 @@ src\chat\lines.lua
 src\chat\input.lua
 
 src\features\features.lua
+src\features\battleground.lua
 src\features\timestamps.lua
 src\features\history.lua
 src\features\copy.lua

@@ -15,14 +15,14 @@ local _, app = ...
 local lines = { transforms = {}, hooked = {} }
 app.lines = lines
 
----@alias SeamlessChat.LineTransformFunc fun(chatFrame: Frame, message: string, chatType: string?): string
+---@alias SeamlessChat.LineTransformFunc fun(chatFrame: Frame, message: string, chatType: string?, infoID: number?): string|false|nil
 
 ---@class SeamlessChat.LineTransform
 ---@field order number lower runs first
 ---@field func SeamlessChat.LineTransformFunc
 ---@field secretSafe boolean may run on secret lines (concatenation only)
 
--- Adds a transform; `func(chatFrame, message, chatType)` returns the new line. `chatType` is the
+-- A transform returns a new line, nil to keep it, or false to suppress it. `chatType` is the
 -- chat type the line came from ("GUILD", "PARTY_LEADER", "CHANNEL", ...), nil for print() and
 -- other lines that aren't chat messages.
 ---@param order number
@@ -67,11 +67,15 @@ function lines:Transform(chatFrame, message, ...)
         return message
     end
     local chatType = chatTypeOf(...)
+    local infoID = self:Readable((select(4, ...)))
     for _, transform in ipairs(self.transforms) do
         if not secret or transform.secretSafe then
-            local ok, changed = pcall(transform.func, chatFrame, message, chatType)
+            local ok, changed = pcall(transform.func, chatFrame, message, chatType, infoID)
             if ok then
                 local changedIsSecret = isSecret(changed)
+                if not changedIsSecret and changed == false then
+                    return false
+                end
                 if changedIsSecret or type(changed) == "string" then
                     message = changed
                     secret = changedIsSecret
@@ -93,6 +97,9 @@ function lines:HookFrame(frame)
     frame.AddMessage = function(chatFrame, message, ...)
         local ok, changed = pcall(self.Transform, self, chatFrame, message, ...)
         if ok then
+            if not isSecret(changed) and changed == false then
+                return
+            end
             message = changed
         end
         return addMessage(chatFrame, message, ...)

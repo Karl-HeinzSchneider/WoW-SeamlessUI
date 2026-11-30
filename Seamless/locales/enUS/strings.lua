@@ -371,6 +371,8 @@ end
 -- L["Fade-out"] = "Fade-out"
 -- L["Format"] = "Format"
 -- L["Guild"] = "Guild"
+-- L["Hide battleground join and leave messages"] = "Hide battleground join and leave messages"
+-- L["Hides individual and grouped notices when players join or leave a battleground."] = "Hides individual and grouped notices when players join or leave a battleground."
 -- L["How General, Trade and the other numbered channels are shown."] = "How General, Trade and the other numbered channels are shown."
 -- L["How long a message stays before it fades out. The game uses 120."] = "How long a message stays before it fades out. The game uses 120."
 -- L["How many messages each chat window keeps. Lowering it drops the oldest ones."] = "How many messages each chat window keeps. Lowering it drops the oldest ones."

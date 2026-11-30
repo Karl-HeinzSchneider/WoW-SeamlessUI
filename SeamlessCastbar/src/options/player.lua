@@ -122,6 +122,8 @@ app.optionPages.player = {
                 -- EditModePresetLayouts.lua: native ShowCastTime checkbox defaults to 0.
                 showCastTime = false,
                 compactLayout = false,
+                textInsideBar = false,
+                iconInsideBar = false,
                 castTime = { enabled = true, format = "ELAPSED_TOTAL", decimals = 1 },
                 rank = { enabled = true },
                 ticks = { enabled = true },
@@ -145,6 +147,34 @@ app.optionPages.player = {
         args = {
             position = position,
             size = size,
+            textInsideBar = {
+                type = "toggle",
+                order = 7,
+                name = L["Text inside the cast bar"],
+                get = function()
+                    return app.db.profile.player.textInsideBar
+                end,
+                set = function(_, value)
+                    app.db.profile.player.textInsideBar = value
+                    refresh()
+                end,
+            },
+            iconInsideBar = {
+                type = "toggle",
+                order = 8,
+                name = L["Spell icon inside the cast bar"],
+                disabled = function()
+                    local settings = app.db.profile.player
+                    return not (settings.textInsideBar and settings.icon.enabled)
+                end,
+                get = function()
+                    return app.db.profile.player.iconInsideBar
+                end,
+                set = function(_, value)
+                    app.db.profile.player.iconInsideBar = value
+                    refresh()
+                end,
+            },
             icon = {
                 type = "group",
                 feature = true,

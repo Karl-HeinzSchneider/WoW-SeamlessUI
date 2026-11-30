@@ -31,6 +31,8 @@
 ---@field castTimeFormatOrder string[]
 ---@field Known fun(value: any): boolean
 ---@field FormatCastTime fun(elapsed: number, total: number, format: string, decimals: integer): string
+---@field UnitBarLayoutToggle fun(key: string, field: string, name: string, order: number): table
+---@field ApplyUnitBarLayout fun(bar: StatusBar, settings?: table, time?: FontString)
 ---@field UpdateCastTime fun(bar: StatusBar)
 ---@field RestoreCastTime fun(bar: StatusBar)
 ---@field UpdateName fun(bar: StatusBar)

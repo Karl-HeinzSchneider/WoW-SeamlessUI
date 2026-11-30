@@ -68,10 +68,14 @@ local function createPreview(key)
     preview:SetMinMaxValues(0, 1)
     preview:SetValue(0.5)
     -- The same art and anchors as the client's small cast bar.
-    local textBorder = preview:CreateTexture(nil, "BACKGROUND")
-    textBorder:SetAtlas("ui-castingbar-textbox")
-    textBorder:SetPoint("TOPLEFT")
-    textBorder:SetPoint("BOTTOMRIGHT", 0, -12)
+    preview.TextBorder = preview:CreateTexture(nil, "BACKGROUND")
+    preview.TextBorder:SetAtlas("ui-castingbar-textbox")
+    preview.TextBorder:SetPoint("TOPLEFT")
+    preview.TextBorder:SetPoint("BOTTOMRIGHT", 0, -12)
+    preview.Icon = preview:CreateTexture(nil, "ARTWORK")
+    preview.Icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
+    preview.Icon:SetSize(20, 20)
+    preview.Icon:SetPoint("RIGHT", preview, "LEFT", -2, -5)
     local background = preview:CreateTexture(nil, "BACKGROUND", nil, 1)
     background:SetAtlas("ui-castingbar-background")
     background:SetAllPoints()
@@ -119,6 +123,7 @@ function app.UpdatePreviews()
                 position.x,
                 position.y
             )
+            app.ApplyUnitBarLayout(preview, settings, preview.Time)
             preview.Text:SetText(spec.name)
             local castTime = settings.castTime.enabled
             preview.Time:SetText(

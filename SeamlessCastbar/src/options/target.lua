@@ -22,6 +22,8 @@ app.optionPages.target = {
     defaults = {
         profile = {
             target = {
+                textInsideBar = false,
+                iconInsideBar = false,
                 castTime = { enabled = true, format = "ELAPSED_TOTAL", decimals = 1 },
                 rank = { enabled = true },
                 ticks = { enabled = true },
@@ -57,7 +59,6 @@ app.optionPages.target = {
 
                 order = 10,
                 name = L["Cast time"],
-                desc = L["Show the cast time to the right of the cast bar."],
                 args = {
                     format = {
                         type = "select",
@@ -67,6 +68,18 @@ app.optionPages.target = {
                         sorting = app.castTimeFormatOrder,
                     },
                     decimals = { type = "range", order = 2, name = L["Decimals"], min = 0, max = 2, step = 1 },
+                    textInsideBar = app.UnitBarLayoutToggle(
+                        "target",
+                        "textInsideBar",
+                        L["Text inside the cast bar"],
+                        4
+                    ),
+                    iconInsideBar = app.UnitBarLayoutToggle(
+                        "target",
+                        "iconInsideBar",
+                        L["Spell icon inside the cast bar"],
+                        5
+                    ),
                 },
             },
             rank = {

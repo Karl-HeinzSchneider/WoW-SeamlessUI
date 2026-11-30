@@ -769,6 +769,23 @@ assert(focus.point[4] == 38 and focus.point[5] == 3, "small focus frame spot")
 assert(target.ownScale == 1.5, "the unit frame's scale while the bar's is secret")
 assert(target.Time.text == "1.2 / 2.5" and target.Text.text == "Target cast bar")
 
+local targetSettings, focusSettings = app.db.profile.target, app.db.profile.focus
+targetSettings.textInsideBar, targetSettings.iconInsideBar = true, true
+app.UpdatePreviews()
+assert(target.Text.point[1] == "RIGHT" and target.Text.point[4] == -72)
+assert(target.Time.point[1] == "RIGHT" and not target.TextBorder.shown)
+assert(target.Icon.point[1] == "LEFT" and focus.Icon.point[1] == "RIGHT", "the layout is independent per bar")
+focusSettings.textInsideBar = true
+targetSettings.castTime.enabled = false
+app.UpdatePreviews()
+assert(target.Time.text == "" and target.Text.point[4] == -3, "hiding the timer gives its space to the name")
+assert(focus.Text.point[1] == "RIGHT" and focus.Icon.point[1] == "RIGHT", "inline text can keep the external icon")
+targetSettings.textInsideBar, targetSettings.castTime.enabled = false, true
+focusSettings.textInsideBar = false
+app.UpdatePreviews()
+assert(target.Text.point[1] == "TOPRIGHT" and target.Time.point[1] == "LEFT" and target.TextBorder.shown)
+assert(target.Icon.point[1] == "RIGHT", "switching off inline text restores the native icon anchor")
+
 -- Not moved: the client's placement stays.
 TargetFrameSpellBar:AdjustPosition()
 hooks[TargetFrameSpellBar].AdjustPosition(TargetFrameSpellBar)

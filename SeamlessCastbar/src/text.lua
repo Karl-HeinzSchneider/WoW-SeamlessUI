@@ -53,10 +53,74 @@ local function timeText(bar)
     return text
 end
 
+-- TargetSpellBarTemplate is 150 x 10 in the client. Anchor its regions directly
+-- to the bar without reading its dimensions or any cast-dependent text widths.
+local unitLayouts = {}
+
+function app.ApplyUnitBarLayout(bar, settings, time)
+    local inside = settings and settings.textInsideBar
+    local iconInside = inside and settings.iconInsideBar and bar.Icon ~= nil
+    local timerInside = inside and settings.castTime.enabled
+    local previous = unitLayouts[bar]
+    if not inside and not previous then
+        return
+    end
+    if previous and inside and previous.icon == iconInside and previous.timer == timerInside then
+        return
+    end
+    unitLayouts[bar] = inside and { icon = iconInside, timer = timerInside } or nil
+
+    local name, icon, border = bar.Text, bar.Icon, bar.TextBorder
+    if border then
+        border:SetShown(not inside)
+    end
+    if icon then
+        icon:ClearAllPoints()
+        if iconInside then
+            icon:SetSize(8, 8)
+            icon:SetPoint("LEFT", bar, "LEFT", 3, 0)
+        else
+            -- Restore the SmallCastingBarFrameTemplate icon geometry.
+            icon:SetSize(20, 20)
+            icon:SetPoint("RIGHT", bar, "LEFT", -2, -5)
+        end
+    end
+
+    if name then
+        name:ClearAllPoints()
+        name:SetWordWrap(not inside)
+        if inside then
+            name:SetJustifyH("LEFT")
+            name:SetPoint("LEFT", bar, "LEFT", iconInside and 14 or 3, 0)
+            name:SetPoint("RIGHT", bar, "RIGHT", timerInside and -72 or -3, 0)
+        else
+            name:SetJustifyH("CENTER")
+            name:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, -8)
+            name:SetPoint("TOPRIGHT", bar, "TOPRIGHT", 0, -8)
+        end
+    end
+
+    time = time or timeTexts[bar] or (timerInside and timeText(bar))
+    if time then
+        time:ClearAllPoints()
+        time:SetWidth(inside and 66 or 0)
+        time:SetJustifyH(inside and "RIGHT" or "CENTER")
+        if inside then
+            time:SetPoint("RIGHT", bar, "RIGHT", -3, 0)
+        else
+            time:SetPoint("LEFT", bar, "RIGHT", 4, 0)
+        end
+    end
+end
+
 ---@param bar StatusBar
 function app.UpdateCastTime(bar)
     local own = not bar.CastTimeText
-    local settings = app.Settings(bar) and app.Settings(bar).castTime
+    local barSettings = app.Settings(bar)
+    local settings = barSettings and barSettings.castTime
+    if own then
+        app.ApplyUnitBarLayout(bar, barSettings)
+    end
     if not (settings and settings.enabled) then
         if own and timeTexts[bar] then
             timeTexts[bar]:Hide()
@@ -91,6 +155,7 @@ end
 
 ---@param bar StatusBar
 function app.RestoreCastTime(bar)
+    app.ApplyUnitBarLayout(bar)
     if timeTexts[bar] then
         timeTexts[bar]:Hide()
     end

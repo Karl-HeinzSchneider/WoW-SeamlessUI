@@ -36,6 +36,7 @@ app.optionPages.player = {
         char = { nameOverride = "" },
         profile = {
             layout = "current",
+            healthBarTexture = "default",
             useOldDragons = false,
             unitFrames = {
                 player = {
@@ -73,6 +74,7 @@ app.optionPages.player = {
                 name = L["Style"],
                 args = {
                     layout = app.UnitFrameLayoutOption(),
+                    healthBarTexture = app.UnitFrameHealthTextureOption(),
                     useOldDragons = app.UnitFrameOldDragonsOption(),
                     statusText = app.UnitFrameStatusTextOption(),
                     player_portraitDragon = {

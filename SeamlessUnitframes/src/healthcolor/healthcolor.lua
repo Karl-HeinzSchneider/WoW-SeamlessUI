@@ -35,12 +35,14 @@ local previewClassColors = {
 }
 local known, colored = {}, {}
 local settingAtlas = false
+local lastRefreshedFill
 
 ---@param texture Texture
 ---@param atlas string
-local function SetAtlas(texture, atlas)
+---@param fill string?
+local function SetAtlas(texture, atlas, fill)
     settingAtlas = true
-    local applied = app.legacyLayout:SetHealthAtlas(texture, atlas)
+    local applied = app.legacyLayout:SetHealthAtlas(texture, atlas, fill)
     settingAtlas = false
     return applied
 end
@@ -81,8 +83,8 @@ end
 
 -- The color the game gives a health bar (see UnitFrameHealthBar_Update).
 ---@param bar SeamlessUnitframes.HealthColor.HealthBar
-local function DefaultColor(bar)
-    if Readable(bar.lockColor) and bar.lockColor then
+local function DefaultColor(bar, fill)
+    if not fill and Readable(bar.lockColor) and bar.lockColor then
         return 1, 1, 1
     end
     if Readable(bar.unit) then
@@ -140,13 +142,19 @@ local function Apply(bar, key, character)
     end
     character = character or (app.previewCharacters and app.previewCharacters:Get(bar.unitFrame, key))
     local color = BarColor(bar, key, character)
-    if color and app.legacyLayout:HasHealthStatus(atlas) then
+    local fill = app.GetHealthBarTexture and app.GetHealthBarTexture()
+    local useStatusAtlas = not fill and color and app.legacyLayout:HasHealthStatus(atlas)
+    if fill or useStatusAtlas then
         -- Reassert on native updates even if our own logical name is unchanged:
         -- the client may have just reset the underlying fill to green.
-        if not SetAtlas(texture, atlas .. "-Status") then
+        if not SetAtlas(texture, useStatusAtlas and atlas .. "-Status" or atlas, fill) then
             return
         end
-        bar:SetStatusBarColor(color:GetRGB())
+        if color then
+            bar:SetStatusBarColor(color:GetRGB())
+        else
+            bar:SetStatusBarColor(DefaultColor(bar, fill))
+        end
         colored[bar] = true
     elseif colored[bar] then
         if not SetAtlas(texture, atlas) then
@@ -156,7 +164,7 @@ local function Apply(bar, key, character)
         bar:SetStatusBarColor(DefaultColor(bar))
     end
     if key == "player" then
-        app.legacyLayout:PlayerLoss(color)
+        app.legacyLayout:PlayerLoss(color, fill)
     end
 end
 
@@ -220,7 +228,15 @@ end
 function module:OnEnable()
     -- A reaction changes without a health update: PvP flags, a mob turning hostile, tapping.
     self:RegisterEvent("UNIT_FACTION", ApplyAll)
+    self:RegisterEvent("ADDON_LOADED", "OnAddonLoaded")
     self:Refresh()
+end
+
+-- A load-on-demand media pack may supply the saved texture after login.
+function module:OnAddonLoaded()
+    if app.GetHealthBarTexture() ~= lastRefreshedFill then
+        self:Refresh()
+    end
 end
 
 -- A native layout repair only invalidates its owner's health bar.
@@ -232,6 +248,7 @@ end
 
 -- Recolors every health bar, after a setting changed.
 function module:Refresh()
+    lastRefreshedFill = app.GetHealthBarTexture and app.GetHealthBarTexture()
     for _, frame in ipairs(unitFrames:All()) do
         self:RefreshFrame(frame)
     end

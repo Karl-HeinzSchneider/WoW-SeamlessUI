@@ -65,6 +65,7 @@ app.optionPages.pet = {
                 name = L["Style"],
                 args = {
                     layout = app.UnitFrameLayoutOption(),
+                    healthBarTexture = app.UnitFrameHealthTextureOption(),
                     useOldDragons = app.UnitFrameOldDragonsOption(),
                     statusText = app.UnitFrameStatusTextOption(),
                     pet_healthBarColor = {

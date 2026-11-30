@@ -67,6 +67,7 @@ app.optionPages.focustarget = {
                 name = L["Style"],
                 args = {
                     layout = app.UnitFrameLayoutOption(),
+                    healthBarTexture = app.UnitFrameHealthTextureOption(),
                     useOldDragons = app.UnitFrameOldDragonsOption(),
                     statusText = app.UnitFrameStatusTextOption(),
                     focustarget_nameDisplay = {

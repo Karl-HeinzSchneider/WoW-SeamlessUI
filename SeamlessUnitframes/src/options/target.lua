@@ -71,6 +71,7 @@ app.optionPages.target = {
                 name = L["Style"],
                 args = {
                     layout = app.UnitFrameLayoutOption(),
+                    healthBarTexture = app.UnitFrameHealthTextureOption(),
                     useOldDragons = app.UnitFrameOldDragonsOption(),
                     statusText = app.UnitFrameStatusTextOption(),
                     target_nameDisplay = {

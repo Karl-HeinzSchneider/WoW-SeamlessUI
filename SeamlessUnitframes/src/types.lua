@@ -40,6 +40,8 @@
 ---@class SeamlessUnitframes
 ---@field UnitFrameOldDragonsOption fun(): table
 ---@field UnitFrameLayoutOption fun(): table
+---@field UnitFrameHealthTextureOption fun(): table
+---@field GetHealthBarTexture fun(): string?
 ---@field UnitFrameStatusTextOption fun(): table
 ---@field UnitFramePositionOptions fun(entry: SeamlessUnitframes.UnitFrame): table?, table?
 

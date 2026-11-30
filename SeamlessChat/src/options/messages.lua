@@ -193,6 +193,7 @@ do
     }
 end
 local urlsFeature = app.addon:GetModule("urls")
+local battlegroundFeature = app.addon:GetModule("battleground")
 ---@type SeamlessCore.SettingsPage
 app.optionPages.messages = {
     tooltip = function(path)
@@ -211,6 +212,9 @@ app.optionPages.messages = {
     defaults = {
         profile = {
             features = {
+                battleground = {
+                    enabled = true,
+                },
                 channels = {
                     enabled = true,
                     numbered = "number", -- numbered channels: key of NUMBERED_STYLES
@@ -250,6 +254,20 @@ app.optionPages.messages = {
         name = L["Messages"],
         order = 10,
         args = {
+            battleground = {
+                type = "group",
+                feature = true,
+                name = L["Hide battleground join and leave messages"],
+                desc = L["Hides individual and grouped notices when players join or leave a battleground."],
+                order = 5,
+                args = {},
+                settings = function()
+                    return battlegroundFeature:GetSettings()
+                end,
+                toggled = function()
+                    battlegroundFeature:OnProfileRefresh()
+                end,
+            },
             channels = {
                 type = "group",
                 feature = true,

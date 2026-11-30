@@ -21,8 +21,8 @@ instead of replacing it: each part is a separate addon you can switch on or off.
   and aura casters.
 - **SeamlessChat**: the same chat setup (windows, channels, message types, colors) on every
   character, input history, timestamps, saved message history, copy and searchable log windows,
-  clickable URLs, short channel names, class colors, fading, backgrounds, unread counts on tabs
-  and a restyled chat button bar.
+  battleground join and leave filtering, clickable URLs, short channel names, class colors, fading,
+  backgrounds, unread counts on tabs and a restyled chat button bar.
 - **SeamlessDamageMeter**: up to six movable, resizable meter windows on the client's combat
   statistics (damage, DPS, healing, HPS, absorbs, interrupts, dispels, damage taken, deaths) and a
   live threat meter, with spell breakdowns on hover or click, shared skins and favorites.

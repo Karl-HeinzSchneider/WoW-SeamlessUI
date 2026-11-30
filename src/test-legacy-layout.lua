@@ -615,6 +615,22 @@ assert(
     "loss overlay must not flash red over a class bar"
 )
 assert(loss.fill.file:find("health%-status"), "colored loss requires the white fill")
+local flatFill = "Interface/Buttons/WHITE8X8"
+app.GetHealthBarTexture = function()
+    return flatFill
+end
+app.healthColor:Refresh()
+assert(health.fill.file == flatFill and loss.fill.file == flatFill, "Flat uses the same fill on the player bars")
+assert(health.color[1] == 0.2 and loss.color[1] == 0.2, "custom fills retain the health tint")
+health:SetStatusBarTexture("UI-HUD-UnitFrame-Player-PortraitOn-Bar-Health")
+assert(health.fill.file == flatFill, "native artwork changes reapply the custom fill")
+Mode("current")
+assert(health.fill.file == flatFill and loss.fill.file == flatFill, "Flat survives switching layouts")
+flatFill = nil
+app.healthColor:Refresh()
+assert(health.fill.atlas == "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Health-Status")
+assert(loss.fill.atlas == "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Health")
+Mode("legacy")
 local beforeHealthRefresh = artworkWrites
 app.healthColor:Refresh()
 UnitFrameHealthBar_Update(health)

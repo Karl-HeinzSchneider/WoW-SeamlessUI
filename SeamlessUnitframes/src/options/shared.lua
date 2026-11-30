@@ -41,6 +41,55 @@ function app.UnitFrameLayoutOption()
     }
 end
 
+local MEDIA_PREFIX = "media:"
+
+local function SharedMedia()
+    return type(LibStub) == "table" and LibStub("LibSharedMedia-3.0", true) or nil
+end
+
+---The file path for the selected health fill, or nil for the layout's artwork.
+function app.GetHealthBarTexture()
+    local choice = app.db.profile.healthBarTexture
+    if choice == "flat" then
+        return "Interface/Buttons/WHITE8X8"
+    end
+    if choice and choice:sub(1, #MEDIA_PREFIX) == MEDIA_PREFIX then
+        local media = SharedMedia()
+        return media and media:Fetch("statusbar", choice:sub(#MEDIA_PREFIX + 1), true)
+    end
+end
+
+---One texture choice for the unit frames managed by this addon.
+function app.UnitFrameHealthTextureOption()
+    return {
+        type = "select",
+        order = 31,
+        default = "default",
+        name = L["Health bar texture"],
+        desc = L["Changes the health bar fill for all supported unit frames. Default uses the artwork for the selected layout."],
+        values = function()
+            local values = { default = L["Default"], flat = L["Flat"] }
+            local media = SharedMedia()
+            if media then
+                for _, name in ipairs(media:List("statusbar")) do
+                    values[MEDIA_PREFIX .. name] = name
+                end
+            end
+            return values
+        end,
+        get = function()
+            local choice = app.db.profile.healthBarTexture
+            return app.GetHealthBarTexture() and choice or "default"
+        end,
+        set = function(_, value)
+            app.db.profile.healthBarTexture = value
+            app.healthColor:Refresh()
+            app.core:RefreshOptions(appName)
+            app.core:RefreshEditModeSystemOptions()
+        end,
+    }
+end
+
 ---The shared beta dragon artwork setting, beside the layout selector.
 ---@return table
 function app.UnitFrameOldDragonsOption()

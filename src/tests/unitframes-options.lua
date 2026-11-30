@@ -325,6 +325,28 @@ find(tabs.target, "questIcon_enabled").set(nil, true)
 assert(counts.questRefresh == 1 and not scale.disabled())
 scale.set(nil, 0.30000000000000004 + 2)
 assert(app.db.profile.targetQuestIcon.scale == 2.3 and counts.questLayout == 1)
+local healthTexture = tabs.player.args.style.args.healthBarTexture
+assert(healthTexture.get() == "default" and healthTexture.values().flat == "Flat")
+healthTexture.set(nil, "flat")
+assert(tabs.target.args.style.args.healthBarTexture.get() == "flat")
+assert(app.GetHealthBarTexture() == "Interface/Buttons/WHITE8X8")
+local media = LibStub:NewLibrary("LibSharedMedia-3.0", 1)
+function media:List(kind)
+    assert(kind == "statusbar")
+    return { "Test Fill" }
+end
+function media:Fetch(kind, name, noDefault)
+    assert(kind == "statusbar" and noDefault)
+    return name == "Test Fill" and "Interface/TestFill" or nil
+end
+assert(healthTexture.values()["media:Test Fill"] == "Test Fill")
+healthTexture.set(nil, "media:Test Fill")
+assert(app.GetHealthBarTexture() == "Interface/TestFill")
+healthTexture.set(nil, "media:Missing")
+assert(healthTexture.get() == "default" and not app.GetHealthBarTexture())
+assert(app.db.profile.healthBarTexture == "media:Missing", "the saved choice can recover when its media loads")
+healthTexture.set(nil, "default")
+
 print("PASS: one options tab per unit frame, shared layout in Style")
 
 -- Player-only choices and a character-scoped input below the name dropdown.

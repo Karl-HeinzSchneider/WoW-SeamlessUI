@@ -18,7 +18,7 @@ local knownRoots = {}
 local anchors = {}
 local painted, watchedBars, watchedFills, watchedArt = {}, {}, {}, {}
 local visualBars = {}
-local lossColored = false
+local lossCustomized = false
 local enabled, applied, writing, initialized = false, false, false, false
 local legacyMode = false
 local roundedMode = false
@@ -209,7 +209,7 @@ local reflectedMasks = {
     ["ui-hud-unitframe-target-portraiton-bar-mana-mask"] = "uiunitframetargetmanamask.blp",
 }
 
-local function Paint(texture, atlas, useSize, bar, mirror)
+local function Paint(texture, atlas, useSize, bar, mirror, fill)
     mirror = legacyMode and mirror or false
     if not layout:Readable(atlas) or type(atlas) ~= "string" then
         layout:Warn("fixed artwork", "invalid atlas definition")
@@ -223,7 +223,9 @@ local function Paint(texture, atlas, useSize, bar, mirror)
     end
     local visual = bar and visualBars[bar]
     if visual and legacyMode then
-        Paint(visual:GetStatusBarTexture(), atlas, false, visual)
+        if not Paint(visual:GetStatusBarTexture(), atlas, false, visual, nil, fill) then
+            return false
+        end
         texture:SetAlpha(0)
     end
     local oldDragons = app.db.profile.useOldDragons == true
@@ -231,6 +233,7 @@ local function Paint(texture, atlas, useSize, bar, mirror)
     if
         last
         and last.atlas == atlas
+        and last.fill == fill
         and last.legacy == legacyMode
         and last.oldDragons == oldDragons
         and last.mirror == mirror
@@ -248,14 +251,14 @@ local function Paint(texture, atlas, useSize, bar, mirror)
             writing = previous
             return false
         end
-        if data and not data[8] then
+        if not fill and data and not data[8] then
             writing = previous
             layout:Warn(atlas, "standalone fill missing")
             return false
         end
         -- The native bar setter accepts atlas names as well as file paths.
         -- Standalone files let the engine own fill UVs at every health/power value.
-        local success = bar:SetStatusBarTexture(data and (mirror and data[9] or data[8]) or atlas)
+        local success = bar:SetStatusBarTexture(fill or (data and (mirror and data[9] or data[8])) or atlas)
         if not layout:Readable(success) or success == false then
             writing = previous
             layout:Warn(atlas, "client rejected status-bar artwork")
@@ -276,8 +279,14 @@ local function Paint(texture, atlas, useSize, bar, mirror)
     else
         texture:SetAtlas(atlas, useSize or false, nil, true)
     end
-    painted[texture] =
-        { atlas = atlas, legacy = legacyMode, oldDragons = oldDragons, mirror = mirror, useSize = useSize }
+    painted[texture] = {
+        atlas = atlas,
+        fill = fill,
+        legacy = legacyMode,
+        oldDragons = oldDragons,
+        mirror = mirror,
+        useSize = useSize,
+    }
     writing = previous
     return true
 end
@@ -363,7 +372,7 @@ end
 
 -- Only explicitly listed bars are bound. No children, regions, or runtime atlas
 -- names are enumerated, stored, compared, lowercased, or used as table keys.
-function module:Bar(bar, atlas, health, mirror)
+function module:Bar(bar, atlas, health, mirror, fill)
     if not self:CheckRegion(bar, "named bar", { "GetStatusBarTexture", "SetStatusBarTexture" }) then
         return
     end
@@ -378,7 +387,7 @@ function module:Bar(bar, atlas, health, mirror)
         atlas = previous.atlas
     end
     bindings[texture] = { atlas = atlas, bar = bar, mirror = mirror }
-    Paint(texture, atlas, false, bar, mirror)
+    Paint(texture, atlas, false, bar, mirror, fill)
 end
 
 -- The rounded player uses the full target geometry only in ordinary player art.
@@ -449,7 +458,7 @@ function module:HasHealthStatus(atlas)
     return atlas ~= "UI-HUD-UnitFrame-Party-PortraitOn-Vehicle-Bar-Health"
 end
 
-function module:SetHealthAtlas(texture, atlas)
+function module:SetHealthAtlas(texture, atlas, fill)
     if not self:Readable(texture) or texture == nil then
         return false
     end
@@ -457,7 +466,7 @@ function module:SetHealthAtlas(texture, atlas)
     if not binding then
         return false
     end
-    if Paint(texture, atlas, false, binding.bar, binding.mirror) then
+    if Paint(texture, atlas, false, binding.bar, binding.mirror, fill) then
         binding.atlas = atlas
         return true
     end
@@ -466,8 +475,8 @@ end
 
 -- AnimatedHealthLossMixin owns its timings and alpha. Match the selected live
 -- fill/tint so its full-width starting frame cannot flash red over a colored bar.
-function module:PlayerLoss(color)
-    if not legacyMode and not lossColored then
+function module:PlayerLoss(color, fill)
+    if not legacyMode and not fill and not lossCustomized then
         return
     end
     if
@@ -488,14 +497,15 @@ function module:PlayerLoss(color)
         bar,
         "UI-HUD-UnitFrame-" .. family .. "-PortraitOn-Bar-Health" .. (colored and "-Status" or ""),
         nil,
-        self:IsRoundedPlayer(PlayerFrame)
+        self:IsRoundedPlayer(PlayerFrame),
+        fill
     )
     if colored then
         bar:SetStatusBarColor(color:GetRGB())
     else
         bar:SetStatusBarColor(1, 0, 0)
     end
-    lossColored = colored and true or false
+    lossCustomized = not not (colored or fill)
 end
 
 local function AllRoots()

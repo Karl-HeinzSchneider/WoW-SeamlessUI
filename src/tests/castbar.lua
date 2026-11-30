@@ -377,6 +377,8 @@ local dimensions = { width = 208, height = 11, scale = 1 }
 local iconSize = { width = 20, height = 20 }
 PlayerCastingBarFrame = {
     Icon = {
+        ClearAllPoints = function() end,
+        SetPoint = function() end,
         GetWidth = function()
             return iconSize.width
         end,
@@ -411,6 +413,7 @@ local textPoints = {}
 PlayerCastingBarFrame.Text = {
     SetWidth = function() end,
     SetJustifyH = function() end,
+    SetWordWrap = function() end,
     GetNumPoints = function()
         return #textPoints
     end,

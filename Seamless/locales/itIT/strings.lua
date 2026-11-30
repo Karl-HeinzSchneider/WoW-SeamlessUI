@@ -294,6 +294,8 @@ end
 -- L["Icon size"] = "Icon size"
 -- L["Mark where each tick of a channeled spell lands, such as Drain Life, Arcane Missiles or Blizzard."] = "Mark where each tick of a channeled spell lands, such as Drain Life, Arcane Missiles or Blizzard."
 -- L["Place the spell name on the left and the cast time on the right below the bar."] = "Place the spell name on the left and the cast time on the right below the bar."
+-- L["Spell icon inside the cast bar"] = "Spell icon inside the cast bar"
+-- L["Text inside the cast bar"] = "Text inside the cast bar"
 -- L["Remaining (1.3)"] = "Remaining (1.3)"
 -- L["Remaining / total (1.3 / 2.5)"] = "Remaining / total (1.3 / 2.5)"
 -- L["Seconds. The game uses 0.2."] = "Seconds. The game uses 0.2."

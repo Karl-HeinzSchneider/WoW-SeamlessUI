@@ -134,11 +134,18 @@ local function frame()
     for _, name in ipairs({ "Text", "CastTimeText", "TextBorder", "Icon" }) do
         value[name] = {
             SetText = function() end,
-            SetShown = function() end,
+            SetShown = function(self, shown)
+                self.shown = shown
+            end,
             SetTexture = function() end,
-            SetSize = function() end,
+            SetSize = function(self, width, height)
+                self.width, self.height = width, height
+            end,
             SetWidth = function() end,
             SetJustifyH = function() end,
+            SetWordWrap = function(self, wrap)
+                self.wrap = wrap
+            end,
             SetFontObject = function() end,
             GetFontObject = function()
                 return "GameFontHighlightSmall"
@@ -224,6 +231,23 @@ assert(preview.Text.points.RIGHT[1] == preview, "name and timer anchor directly 
 assert(preview.Text.points.RIGHT[3] < preview.CastTimeText.points.RIGHT[3], "name leaves space for the timer")
 assert(preview.CastTimeText.points.RIGHT[2] == "BOTTOMRIGHT")
 assert(preview.TextBorder.points.BOTTOMRIGHT[4] == -16)
+local settings = app.db.profile.player
+settings.textInsideBar = true
+settings.iconInsideBar = true
+app.UpdatePlayerPreview()
+assert(preview.Text.points.LEFT[2] == "LEFT" and preview.Text.points.LEFT[4] == 0)
+assert(preview.CastTimeText.points.RIGHT[2] == "RIGHT")
+assert(not preview.Text.wrap and not preview.TextBorder.shown)
+assert(preview.Icon.points.LEFT[2] == "LEFT" and preview.Icon.height == settings.height - 2)
+assert(preview.Text.points.LEFT[3] > preview.Icon.points.LEFT[3] + preview.Icon.width)
+settings.icon.enabled = false
+app.UpdatePlayerPreview()
+assert(not preview.Icon.shown and preview.Text.points.LEFT[3] == 5)
+settings.icon.enabled = true
+settings.textInsideBar = false
+app.UpdatePlayerPreview()
+assert(preview.Text.wrap and preview.TextBorder.shown)
+assert(preview.Icon.points.RIGHT[3] == -5 and preview.Icon.height == settings.iconSize)
 app.db.profile.player.showCastTime = false
 app.UpdatePlayerPreview()
 assert(preview.Text.points.RIGHT[3] == -5, "name can use the full row with the timer off")

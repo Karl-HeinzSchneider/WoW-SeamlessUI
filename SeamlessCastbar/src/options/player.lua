@@ -122,6 +122,8 @@ app.optionPages.player = {
                 -- EditModePresetLayouts.lua: native ShowCastTime checkbox defaults to 0.
                 showCastTime = false,
                 compactLayout = false,
+                textInsideBar = false,
+                iconInsideBar = false,
                 castTime = { enabled = true, format = "ELAPSED_TOTAL", decimals = 1 },
                 rank = { enabled = true },
                 ticks = { enabled = true },
@@ -212,6 +214,43 @@ app.optionPages.player = {
                         end,
                         set = function(_, value)
                             app.db.profile.player.compactLayout = value
+                            refresh()
+                        end,
+                    },
+                    textInsideBar = {
+                        type = "toggle",
+                        order = 4,
+                        name = L["Text inside the cast bar"],
+                        default = function()
+                            return app.dbDefaults.profile.player.textInsideBar
+                        end,
+                        disabled = function()
+                            return false
+                        end,
+                        get = function()
+                            return app.db.profile.player.textInsideBar
+                        end,
+                        set = function(_, value)
+                            app.db.profile.player.textInsideBar = value
+                            refresh()
+                        end,
+                    },
+                    iconInsideBar = {
+                        type = "toggle",
+                        order = 5,
+                        name = L["Spell icon inside the cast bar"],
+                        default = function()
+                            return app.dbDefaults.profile.player.iconInsideBar
+                        end,
+                        disabled = function()
+                            local settings = app.db.profile.player
+                            return not (settings.textInsideBar and settings.icon.enabled)
+                        end,
+                        get = function()
+                            return app.db.profile.player.iconInsideBar
+                        end,
+                        set = function(_, value)
+                            app.db.profile.player.iconInsideBar = value
                             refresh()
                         end,
                     },

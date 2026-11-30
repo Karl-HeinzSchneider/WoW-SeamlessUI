@@ -191,7 +191,6 @@ function app.UpdatePlayerPreview()
         preview.CastTimeText:SetText(app.FormatCastTime(5, 10, settings.castTime.format, settings.castTime.decimals))
         preview.CastTimeText:SetShown(settings.showCastTime)
         preview.Icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
-        preview.Icon:SetSize(settings.iconSize, settings.iconSize)
         preview.Icon:SetShown(settings.icon.enabled)
         lib:RefreshFrameSettings(preview)
     end

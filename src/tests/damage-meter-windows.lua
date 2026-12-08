@@ -269,6 +269,11 @@ C_CVar = {
     end,
 }
 local app = { db = { profile = { windows = {}, nextID = 1, initialized = false } } }
+GameFontHighlight = {
+    GetFont = function()
+        return "cast-bar-font"
+    end,
+}
 NumberFontNormal = {
     GetFont = function()
         return "native-meter-font", 14, "OUTLINE"
@@ -350,11 +355,11 @@ end
 assert(SeamlessDamageMeterWindow1 == frame and frame.windowID == 1)
 app.db.profile.skins.default.settings.showIcons = false
 app:RebuildWindows()
-assert(not frame.rows[1].icon:IsShown() and frame.rows[1].points.TOPLEFT[2] == 0)
+assert(not frame.rows[1].icon:IsShown() and frame.rows[1].points.BOTTOMLEFT[4] == 2)
 app.db.profile.skins.default.settings.showIcons = true
 app:RebuildWindows()
-assert(frame.rows[1].icon:IsShown() and frame.rows[1].points.TOPLEFT[2] == 34)
-assert(frame.rows[1]:GetHeight() == 34 and frame.rows[1].entry:GetHeight() == 34)
+assert(frame.rows[1].icon:IsShown() and frame.rows[1].points.BOTTOMLEFT[4] == 36)
+assert(frame.rows[1]:GetHeight() == 15 and frame.rows[1].entry:GetHeight() == 34)
 assert(frame.rows[1].icon:GetWidth() == 34 and frame.rows[1].icon:GetHeight() == 34)
 assert(frame:IsShown() and frame.scrollbar:IsShown())
 assert(frame.rows[1].name.args[2] == secret)
@@ -368,7 +373,7 @@ app:RefreshWindows()
 assert(frame.rows[1].icon.texture:match("ClassIconsTWW%.blp$"), "The War Within uses round class icons")
 assert(frame.rows[1].value.args[1] == secret)
 assert(frame.rows[1].secondaryValue.args[1] == secret, "Restricted rates must go directly to their column")
-assert(frame.rows[1].points.TOPLEFT[2] == 34, "Bar must start immediately after its icon inside the list inset")
+assert(frame.rows[1].points.BOTTOMLEFT[4] == 36, "Bar must start immediately after its icon inside the list inset")
 assert(frame.localRow:IsShown(), "Offscreen local player must stay visible")
 -- Hover details use the selected source/session and accept restricted values unchanged.
 C_Spell = {
@@ -496,8 +501,10 @@ assert(detailBar.percentageValue.args[1] == 25, "Public spell shares occupy a se
 assert(app.detailTooltip == tooltip and tooltip.rows[1] == detailBar, "The panel and its bars are pooled")
 local sourceBar = frame.rows[1]
 for _, bar in ipairs({ sourceBar, detailBar }) do
-    assert(bar.fill.texture:match("details_bar_fill%.tga$") and bar.border:IsShown())
-    assert(bar.name.points.LEFT[3] > 0, "The War Within places labels above the fill")
+    assert(bar.fill.texture:match("casting_bar_fill%.tga$") and bar.border:IsShown())
+    assert(bar.name.points.LEFT[3] > bar:GetHeight() / 2, "The War Within places labels above the fill")
+    assert(bar.border.points.TOPLEFT[4] == -2 and bar.border.points.BOTTOMRIGHT[4] == 2)
+    assert(bar.name.font[1] == "cast-bar-font", "The War Within uses the reference font by default")
 end
 local skinSettings = app.db.profile.skins.default.settings
 skinSettings.barStyle = "simple"
@@ -505,12 +512,12 @@ app:RefreshWindows()
 for _, bar in ipairs({ sourceBar, detailBar }) do
     assert(bar.fill.texture:match("ShadedBar%.tga$") and not bar.border:IsShown())
     assert(bar.name.points.LEFT[3] == 0, "Simple centers labels over the fill")
-    assert(bar:GetHeight() == 24, "Simple retains the original row height")
+    assert(bar:GetHeight() == 24 and bar.name.font[1] == "native-meter-font", "Simple retains its height and font")
 end
 assert(sourceBar.icon.atlas == "MAGE", "Simple restores the native class icon")
 skinSettings.barStyle = "theWarWithin"
 app:RefreshWindows()
-assert(detailBar.fill.texture:match("details_bar_fill%.tga$") and detailBar.border:IsShown())
+assert(detailBar.fill.texture:match("casting_bar_fill%.tga$") and detailBar.border:IsShown())
 
 details.combatSpells[1].combatSpellDetails = { specIconID = 777, unitClassFilename = "MAGE", unitName = secret }
 app:RefreshWindows()
@@ -531,7 +538,7 @@ app.db.profile.skins.default.settings.rowHeight, app.db.profile.skins.default.se
 app.db.profile.skins.default.settings.classColors = false
 app:RefreshWindows()
 assert(
-    detailBar:GetHeight() == 40 and detailBar.icon:GetWidth() == 40,
+    detailBar:GetHeight() == 21 and detailBar.entry:GetHeight() == 40 and detailBar.icon:GetWidth() == 40,
     "Detail rows inherit owner appearance overrides"
 )
 assert(detailBar.color[1] == app:GetWindowSetting(frame.config, "barColor")[1])

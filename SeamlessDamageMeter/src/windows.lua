@@ -12,20 +12,41 @@ local SELECTOR_FONT = "GameFontNormalMed1"
 local statisticMeasure
 local BAR_TEXTURES = "Interface\\AddOns\\SeamlessDamageMeter\\Textures\\"
 
-local function ApplyBarStyle(row, config)
+local CASTING_BAR_ART = "Interface\\CastingBar\\UICastingBar2x"
+
+local function LayoutBar(row, config, showIcon)
     local castBar = app:GetWindowSetting(config, "barStyle") ~= "simple"
+    local rowHeight = app:GetWindowRowHeight(config)
+    local iconWidth = showIcon and rowHeight or 0
     if row.castBarStyle ~= castBar then
         row.castBarStyle = castBar
-        row.fill:SetTexture(BAR_TEXTURES .. (castBar and "details_bar_fill.tga" or "ShadedBar.tga"))
+        row.fill:SetTexture(BAR_TEXTURES .. (castBar and "casting_bar_fill.tga" or "ShadedBar.tga"))
+        row.background:ClearAllPoints()
         if castBar then
-            row.background:SetTexture(BAR_TEXTURES .. "details_bar_background.tga")
+            -- Use the same casting bar regions and outsets as the Details skin for Blizzard's meter.
+            row.background:SetTexture(CASTING_BAR_ART)
+            row.background:SetTexCoord(0.0009765625, 0.4130859375, 0.3671875, 0.41796875)
+            row.background:SetPoint("TOPLEFT", row, "TOPLEFT", -1, 1)
+            row.background:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 1, -1)
         else
             row.background:SetColorTexture(0, 0, 0, 0.35)
+            row.background:SetAllPoints(row)
         end
         row.border:SetShown(castBar)
     end
-    -- The Details skin's artwork uses the bottom of the row and leaves the top for labels.
-    return castBar and app:GetWindowRowHeight(config) * 0.22 or 0
+    row:ClearAllPoints()
+    if castBar then
+        local fontSize = app:GetWindowSetting(config, "fontSize")
+        local barHeight = math.max(6, rowHeight - fontSize - 4)
+        row:SetHeight(barHeight)
+        row:SetPoint("BOTTOMLEFT", row.entry, "BOTTOMLEFT", iconWidth + 2, 2)
+        row:SetPoint("BOTTOMRIGHT", row.entry, "BOTTOMRIGHT", -6, 2)
+        return barHeight / 2 + fontSize * 0.45 + 1
+    end
+    row:SetHeight(rowHeight)
+    row:SetPoint("TOPLEFT", row.entry, "TOPLEFT", iconWidth, 0)
+    row:SetPoint("TOPRIGHT", row.entry, "TOPRIGHT", -4, 0)
+    return 0
 end
 
 local function UpdateInteraction(frame)
@@ -346,17 +367,15 @@ function app:UpdateFavorites(frame)
         row.icon:SetSize(rowHeight, rowHeight)
         row.icon:Show()
         row.entry:SetHeight(rowHeight)
-        row:SetHeight(rowHeight)
-        row:SetPoint("TOPLEFT", rowHeight, 0)
         row.entry:ClearAllPoints()
         row.entry:SetPoint("TOPLEFT", 0, -(slot - 1 - (frame.favoriteOffset or 0)) * (rowHeight + spacing))
         row.entry:SetPoint("RIGHT", 0, 0)
         row.entry:SetShown(slot > (frame.favoriteOffset or 0))
-        local labelY = ApplyBarStyle(row, frame.config)
+        local labelY = LayoutBar(row, frame.config, true)
         row.name:ClearAllPoints()
         row.name:SetPoint("LEFT", 3, labelY)
         row.name:SetPoint("RIGHT", -3, labelY)
-        self:StyleWindowLabel(row.name, frame.config)
+        self:StyleWindowLabel(row.name, frame.config, true)
         row.name:SetText(isSelector and L["Select type"] or key and self:GetStatistic(key).label or L["+ Set favorite"])
         local color = self:GetWindowSetting(frame.config, "barColor")
         row:SetStatusBarColor(color[1], color[2], color[3], key and color[4] or 0.25)
@@ -567,7 +586,8 @@ end
 -- Fixed columns use public layout settings, never the width of restricted combat text.
 local percentageMeasure
 local function SetRowValues(row, config, amount, rate, percentage, enemyPercentage, showRate, rateFirst, showEnemy)
-    local labelY = ApplyBarStyle(row, config)
+    local labelY = LayoutBar(row, config, app:GetWindowSetting(config, "showIcons"))
+    app:StyleWindowLabel(row.name, config, true)
     local labels = { row.enemyPercentageValue, row.value, row.secondaryValue, row.percentageValue }
     local fontSize = app:GetWindowSetting(config, "fontSize")
     local gap = math.max(3, fontSize * 0.35)
@@ -576,7 +596,7 @@ local function SetRowValues(row, config, amount, rate, percentage, enemyPercenta
         percentageMeasure:Hide()
         percentageMeasure:SetText("100%")
     end
-    app:StyleWindowLabel(percentageMeasure, config)
+    app:StyleWindowLabel(percentageMeasure, config, true)
     local percentageWidth = math.ceil(percentageMeasure:GetStringWidth()) + 4
     local widths = { percentageWidth, fontSize * 3, fontSize * 3, percentageWidth }
     local numbers = app:GetWindowSetting(config, "numbers")
@@ -603,7 +623,7 @@ local function SetRowValues(row, config, amount, rate, percentage, enemyPercenta
     local offset = 3
     for index = 4, 1, -1 do
         local label = labels[index]
-        app:StyleWindowLabel(label, config)
+        app:StyleWindowLabel(label, config, true)
         label:SetJustifyH("RIGHT")
         label:ClearAllPoints()
         local width = widths[index] * ((index == 1 or index == 4) and 1 or factor)
@@ -669,12 +689,8 @@ local function UpdateDetailRow(bar, spell, index, config, details, source, targe
     bar.entry:ClearAllPoints()
     bar.entry:SetPoint("TOPLEFT", 0, -(index - 1) * (rowHeight + spacing))
     bar.entry:SetPoint("RIGHT", 0, 0)
-    bar:SetHeight(rowHeight)
-    bar:SetPoint("TOPLEFT", app:GetWindowSetting(config, "showIcons") and rowHeight or 0, 0)
     bar.icon:SetShown(app:GetWindowSetting(config, "showIcons"))
     bar.icon:SetSize(rowHeight, rowHeight)
-    app:StyleWindowLabel(bar.name, config)
-    app:StyleWindowLabel(bar.value, config)
     local spellID = spell.spellID
     if IsPublic(spellID) and spellID == nil then
         spellID = spell.spellId
@@ -949,20 +965,18 @@ CreateRow = function(frame, index)
         HideRowTooltip(row)
         row.source = nil
     end)
-    row:SetHeight(rowHeight)
-    row:SetPoint("TOPLEFT", rowHeight, 0)
-    row:SetPoint("RIGHT", -4, 0)
     row.fill = row:CreateTexture(nil, "ARTWORK")
     row.background = row:CreateTexture(nil, "BACKGROUND")
-    row.background:SetAllPoints(row)
     row.border = row:CreateTexture(nil, "ARTWORK", nil, 1)
-    row.border:SetTexture(BAR_TEXTURES .. "details_bar_border.tga")
-    row.border:SetAllPoints(row)
-    ApplyBarStyle(row, frame.config)
+    row.border:SetTexture(CASTING_BAR_ART)
+    row.border:SetTexCoord(0.412109375, 0.828125, 0.001953125, 0.060546875)
+    row.border:SetPoint("TOPLEFT", row, "TOPLEFT", -2, 2)
+    row.border:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 2, -2)
+    LayoutBar(row, frame.config, app:GetWindowSetting(frame.config, "showIcons"))
     row:SetStatusBarTexture(row.fill)
     row.icon = row:CreateTexture(nil, "ARTWORK")
     row.icon:SetSize(rowHeight, rowHeight)
-    row.icon:SetPoint("RIGHT", row, "LEFT", 0, 0)
+    row.icon:SetPoint("LEFT", entry, "LEFT", 0, 0)
     row.icon:SetTexCoord(0, 1, 0, 1)
     row.name = Label(row, "NumberFontNormal")
     row.name:SetPoint("LEFT", 2, 0)
@@ -992,12 +1006,8 @@ local function UpdateRow(row, source, sourceIndex, session, statistic, config)
     row.source, row.preview = source, session.isPreview
     local rowHeight = app:GetWindowRowHeight(config)
     row.entry:SetHeight(rowHeight)
-    row:SetHeight(rowHeight)
-    row:SetPoint("TOPLEFT", app:GetWindowSetting(config, "showIcons") and rowHeight or 0, 0)
     row.icon:SetShown(app:GetWindowSetting(config, "showIcons"))
     row.icon:SetSize(rowHeight, rowHeight)
-    app:StyleWindowLabel(row.name, config)
-    app:StyleWindowLabel(row.value, config)
     row.name:SetFormattedText(L["%d. %s"], sourceIndex, source.name)
     local threat = statistic.key == "Threat"
     local pet = threat and source.isPet
@@ -1670,12 +1680,13 @@ function app:RebuildWindows()
     self:UpdateWindowOptions()
 end
 
-function app:StyleWindowLabel(label, config)
+function app:StyleWindowLabel(label, config, barLabel)
     local media = LibStub("LibSharedMedia-3.0")
     local font = self:GetWindowSetting(config, "font")
     local fontPath
     if font == "Default damage meter" then
-        fontPath = NumberFontNormal:GetFont()
+        local useCastBarFont = barLabel and self:GetWindowSetting(config, "barStyle") ~= "simple"
+        fontPath = (useCastBarFont and GameFontHighlight or NumberFontNormal):GetFont()
     else
         fontPath = media:Fetch("font", font)
     end

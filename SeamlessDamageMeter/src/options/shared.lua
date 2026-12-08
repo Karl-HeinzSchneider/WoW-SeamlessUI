@@ -66,6 +66,12 @@ local settings = {
     { key = "classColors", name = L["Use class colors"], type = "toggle" },
     { key = "hideTypeSelector", name = L["Hide type selector"], type = "toggle" },
     { key = "hideCombatTimer", name = L["Hide combat timer"], type = "toggle" },
+    {
+        key = "barStyle",
+        name = L["Bar style"],
+        type = "select",
+        values = { theWarWithin = L["The War Within"], simple = L["Simple"] },
+    },
     { key = "barColor", name = L["Bar color"], type = "color" },
     { key = "backgroundColor", name = L["Window background"], type = "color" },
     { key = "headerColor", name = L["Header tint"], type = "color" },

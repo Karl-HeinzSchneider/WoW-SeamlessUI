@@ -483,6 +483,22 @@ frame.rows[1].entry.scripts.OnEnter()
 detailBar = tooltip.rows[1]
 assert(detailBar.percentageValue.args[1] == 25, "Public spell shares occupy a separate percentage column")
 assert(app.detailTooltip == tooltip and tooltip.rows[1] == detailBar, "The panel and its bars are pooled")
+local sourceBar = frame.rows[1]
+for _, bar in ipairs({ sourceBar, detailBar }) do
+    assert(bar.fill.texture:match("details_bar_fill%.tga$") and bar.border:IsShown())
+    assert(bar.name.points.LEFT[3] > 0, "The War Within places labels above the fill")
+end
+local skinSettings = app.db.profile.skins.default.settings
+skinSettings.barStyle = "simple"
+app:RefreshWindows()
+for _, bar in ipairs({ sourceBar, detailBar }) do
+    assert(bar.fill.texture:match("ShadedBar%.tga$") and not bar.border:IsShown())
+    assert(bar.name.points.LEFT[3] == 0, "Simple centers labels over the fill")
+end
+skinSettings.barStyle = "theWarWithin"
+app:RefreshWindows()
+assert(detailBar.fill.texture:match("details_bar_fill%.tga$") and detailBar.border:IsShown())
+
 details.combatSpells[1].combatSpellDetails = { specIconID = 777, unitClassFilename = "MAGE", unitName = secret }
 app:RefreshWindows()
 assert(detailBar.icon.texture == 777, "API specialization icon takes precedence")

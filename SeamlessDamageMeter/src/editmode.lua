@@ -283,6 +283,21 @@ local function RegisterControls(frame)
             { text = L["Complete"], value = "complete" },
         },
     }
+    settings[#settings + 1] = {
+        name = L["Bar style"],
+        kind = lib.SettingType.Dropdown,
+        default = app.skinDefaults.barStyle,
+        get = function()
+            return app:GetWindowSetting(frame.config, "barStyle")
+        end,
+        set = function(_, value)
+            SetSkinOption(frame, "barStyle", value)
+        end,
+        values = {
+            { text = L["The War Within"], value = "theWarWithin" },
+            { text = L["Simple"], value = "simple" },
+        },
+    }
     for _, definition in ipairs(appearanceSliders) do
         add(
             definition[1],

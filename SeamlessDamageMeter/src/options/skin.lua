@@ -9,6 +9,7 @@ app.skinDefaults = {
     fontSize = 15,
     fontFlags = "",
     textColor = { 1, 1, 1, 1 },
+    barStyle = "theWarWithin",
     barColor = { 0.35, 0.6, 0.8, 1 },
     classColors = true,
     hideTypeSelector = false,

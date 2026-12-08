@@ -8,6 +8,23 @@ app.windowFrames = {}
 local HEADER_HEIGHT = 32
 local SESSION_MENU_MAX_HEIGHT = 240
 local CreateRow
+local BAR_TEXTURES = "Interface\\AddOns\\SeamlessDamageMeter\\Textures\\"
+
+local function ApplyBarStyle(row, config)
+    local castBar = app:GetWindowSetting(config, "barStyle") ~= "simple"
+    if row.castBarStyle ~= castBar then
+        row.castBarStyle = castBar
+        row.fill:SetTexture(BAR_TEXTURES .. (castBar and "details_bar_fill.tga" or "ShadedBar.tga"))
+        if castBar then
+            row.background:SetTexture(BAR_TEXTURES .. "details_bar_background.tga")
+        else
+            row.background:SetColorTexture(0, 0, 0, 0.35)
+        end
+        row.border:SetShown(castBar)
+    end
+    -- The Details skin's artwork uses the bottom of the row and leaves the top for labels.
+    return castBar and app:GetWindowSetting(config, "rowHeight") * 0.22 or 0
+end
 
 local function UpdateInteraction(frame)
     local enabled = not frame.config.noninteractive or (app.IsEditingWindows and app:IsEditingWindows()) or false
@@ -288,9 +305,6 @@ function app:UpdateFavorites(frame)
             row.entry:EnableMouse(false)
             row:EnableMouse(false)
             row.value:Hide()
-            row.name:ClearAllPoints()
-            row.name:SetPoint("LEFT", 3, 0)
-            row.name:SetPoint("RIGHT", -3, 0)
             row:SetMinMaxValues(0, 1)
             row:SetValue(1)
             button = Button(row.entry, "", 1, function(owner, mouseButton)
@@ -336,6 +350,10 @@ function app:UpdateFavorites(frame)
         row.entry:SetPoint("TOPLEFT", 0, -(slot - 1 - (frame.favoriteOffset or 0)) * (rowHeight + spacing))
         row.entry:SetPoint("RIGHT", 0, 0)
         row.entry:SetShown(slot > (frame.favoriteOffset or 0))
+        local labelY = ApplyBarStyle(row, frame.config)
+        row.name:ClearAllPoints()
+        row.name:SetPoint("LEFT", 3, labelY)
+        row.name:SetPoint("RIGHT", -3, labelY)
         self:StyleWindowLabel(row.name, frame.config)
         row.name:SetText(isSelector and L["Select type"] or key and self:GetStatistic(key).label or L["+ Set favorite"])
         local color = self:GetWindowSetting(frame.config, "barColor")
@@ -519,6 +537,7 @@ end
 -- Fixed columns use public layout settings, never the width of restricted combat text.
 local percentageMeasure
 local function SetRowValues(row, config, amount, rate, percentage, enemyPercentage, showRate, rateFirst, showEnemy)
+    local labelY = ApplyBarStyle(row, config)
     local labels = { row.enemyPercentageValue, row.value, row.secondaryValue, row.percentageValue }
     local fontSize = app:GetWindowSetting(config, "fontSize")
     local gap = math.max(3, fontSize * 0.35)
@@ -561,12 +580,12 @@ local function SetRowValues(row, config, amount, rate, percentage, enemyPercenta
         label:SetWidth(width)
         label:SetShown(shown[index] and true or false)
         if shown[index] then
-            label:SetPoint("RIGHT", row, "RIGHT", -offset, 0)
+            label:SetPoint("RIGHT", row, "RIGHT", -offset, labelY)
             offset = offset + width + gap
         end
     end
     row.name:ClearAllPoints()
-    row.name:SetPoint("LEFT", 2, 0)
+    row.name:SetPoint("LEFT", 2, labelY)
     row.name:SetPoint("RIGHT", showEnemy and row.enemyPercentageValue or row.value, "LEFT", -gap, 0)
     local primary, secondary = amount, rate
     if rateFirst then
@@ -902,12 +921,14 @@ CreateRow = function(frame, index)
     row:SetHeight(app:GetWindowSetting(frame.config, "rowHeight"))
     row:SetPoint("TOPLEFT", app:GetWindowSetting(frame.config, "rowHeight"), 0)
     row:SetPoint("RIGHT", -4, 0)
-    local fill = row:CreateTexture(nil, "ARTWORK")
-    fill:SetTexture("Interface\\AddOns\\SeamlessDamageMeter\\Textures\\ShadedBar.tga")
-    row:SetStatusBarTexture(fill)
-    local background = row:CreateTexture(nil, "BACKGROUND")
-    background:SetAllPoints(row)
-    background:SetColorTexture(0, 0, 0, 0.35)
+    row.fill = row:CreateTexture(nil, "ARTWORK")
+    row.background = row:CreateTexture(nil, "BACKGROUND")
+    row.background:SetAllPoints(row)
+    row.border = row:CreateTexture(nil, "ARTWORK", nil, 1)
+    row.border:SetTexture(BAR_TEXTURES .. "details_bar_border.tga")
+    row.border:SetAllPoints(row)
+    ApplyBarStyle(row, frame.config)
+    row:SetStatusBarTexture(row.fill)
     row.icon = row:CreateTexture(nil, "ARTWORK")
     row.icon:SetSize(app:GetWindowSetting(frame.config, "rowHeight"), app:GetWindowSetting(frame.config, "rowHeight"))
     row.icon:SetPoint("RIGHT", row, "LEFT", 0, 0)

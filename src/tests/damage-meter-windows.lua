@@ -353,20 +353,22 @@ app:RebuildWindows()
 assert(not frame.rows[1].icon:IsShown() and frame.rows[1].points.TOPLEFT[2] == 0)
 app.db.profile.skins.default.settings.showIcons = true
 app:RebuildWindows()
-assert(frame.rows[1].icon:IsShown() and frame.rows[1].points.TOPLEFT[2] == 24)
-assert(frame.rows[1]:GetHeight() == 24 and frame.rows[1].entry:GetHeight() == 24)
-assert(frame.rows[1].icon:GetWidth() == 24 and frame.rows[1].icon:GetHeight() == 24)
+assert(frame.rows[1].icon:IsShown() and frame.rows[1].points.TOPLEFT[2] == 34)
+assert(frame.rows[1]:GetHeight() == 34 and frame.rows[1].entry:GetHeight() == 34)
+assert(frame.rows[1].icon:GetWidth() == 34 and frame.rows[1].icon:GetHeight() == 34)
 assert(frame:IsShown() and frame.scrollbar:IsShown())
 assert(frame.rows[1].name.args[2] == secret)
+session.combatSources[1].classFilename = secret
 session.combatSources[1].specIconID = secret
 app:RefreshWindows()
 assert(frame.rows[1].icon.texture == secret, "Restricted specialization icons go directly to textures")
+session.combatSources[1].classFilename = "MAGE"
 session.combatSources[1].specIconID = 0
 app:RefreshWindows()
-assert(frame.rows[1].icon.atlas == "MAGE", "Public zero specialization icons fall back to class icons")
+assert(frame.rows[1].icon.texture:match("ClassIconsTWW%.blp$"), "The War Within uses round class icons")
 assert(frame.rows[1].value.args[1] == secret)
 assert(frame.rows[1].secondaryValue.args[1] == secret, "Restricted rates must go directly to their column")
-assert(frame.rows[1].points.TOPLEFT[2] == 24, "Bar must start immediately after its icon inside the list inset")
+assert(frame.rows[1].points.TOPLEFT[2] == 34, "Bar must start immediately after its icon inside the list inset")
 assert(frame.localRow:IsShown(), "Offscreen local player must stay visible")
 -- Hover details use the selected source/session and accept restricted values unchanged.
 C_Spell = {
@@ -420,7 +422,16 @@ assert(
     not frame.statistic.arrow:IsShown() and not frame.statistic.mouseEnabled,
     "Nested view respects the hidden type selector setting"
 )
+-- The visible header may keep returning a restricted measurement even after the title is replaced.
+frame.statistic.text.GetStringWidth = function()
+    return secret
+end
 frame:GetScript("OnMouseUp")(frame, "RightButton")
+frame.statistic.text.GetStringWidth = nil
+assert(
+    frame.statistic.text:GetWidth() == categoryWidth,
+    "Returning from a restricted name restores the public title width"
+)
 assert(
     not frame.detail and not frame.statistic.arrow:IsShown(),
     "Right-click returns from nested view while the type selector stays hidden"
@@ -445,7 +456,7 @@ assert(detailBar.percentageValue.text == "", "Restricted percentage inputs stay 
 assert(detailBar.maximum == secret and detailBar.statusValue == secret, "Restricted bar scales go to widget setters")
 assert(detailBar.fill.texture == frame.rows[1].fill.texture, "Detail and main bars share the exact texture")
 assert(detailBar.icon.texture == 1001, "Spell icons come from C_Spell")
-assert(detailBar:GetHeight() == frame.rows[1]:GetHeight() and detailBar.icon:GetWidth() == 24)
+assert(detailBar:GetHeight() == frame.rows[1]:GetHeight() and detailBar.icon:GetWidth() == 34)
 assert(detailBar.color[1] == RAID_CLASS_COLORS.MAGE.r)
 assert(
     detailBar.color[2] == RAID_CLASS_COLORS.MAGE.g
@@ -494,7 +505,9 @@ app:RefreshWindows()
 for _, bar in ipairs({ sourceBar, detailBar }) do
     assert(bar.fill.texture:match("ShadedBar%.tga$") and not bar.border:IsShown())
     assert(bar.name.points.LEFT[3] == 0, "Simple centers labels over the fill")
+    assert(bar:GetHeight() == 24, "Simple retains the original row height")
 end
+assert(sourceBar.icon.atlas == "MAGE", "Simple restores the native class icon")
 skinSettings.barStyle = "theWarWithin"
 app:RefreshWindows()
 assert(detailBar.fill.texture:match("details_bar_fill%.tga$") and detailBar.border:IsShown())
@@ -518,7 +531,7 @@ app.db.profile.skins.default.settings.rowHeight, app.db.profile.skins.default.se
 app.db.profile.skins.default.settings.classColors = false
 app:RefreshWindows()
 assert(
-    detailBar:GetHeight() == 30 and detailBar.icon:GetWidth() == 30,
+    detailBar:GetHeight() == 40 and detailBar.icon:GetWidth() == 40,
     "Detail rows inherit owner appearance overrides"
 )
 assert(detailBar.color[1] == app:GetWindowSetting(frame.config, "barColor")[1])
@@ -1022,8 +1035,10 @@ app:RebuildWindows()
 assert(frame:GetHeight() == 32 and app:GetWindowSetting(frame.config, "height") == fullHeight)
 frame.collapse.scripts.OnClick()
 assert(frame:GetHeight() == fullHeight, "Expanding must not overwrite saved height with resize minimum")
+frame.scrollbar:SetValue(8)
+assert(frame.offset == 8 and not frame.localRow:IsShown(), "The pinned row hides when the player scrolls into view")
 frame.scrollbar:SetValue(7)
-assert(frame.offset == 7 and not frame.localRow:IsShown())
+assert(frame.offset == 7 and frame.localRow:IsShown(), "The pinned row returns when the player scrolls out of view")
 session.combatSources[8].totalAmount = 12345
 session.combatSources[8].amountPerSecond = 2.8
 app:RefreshWindows()

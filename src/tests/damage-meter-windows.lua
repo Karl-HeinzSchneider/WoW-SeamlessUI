@@ -221,6 +221,11 @@ local secret = setmetatable({}, {
 function issecretvalue(value)
     return value == secret
 end
+local function RejectSecretKey(_, key)
+    assert(not issecretvalue(key), "Secret color table key")
+end
+setmetatable(RAID_CLASS_COLORS, { __index = RejectSecretKey })
+setmetatable(FACTION_BAR_COLORS, { __index = RejectSecretKey })
 function AbbreviateLargeNumbers(value)
     assert(value ~= secret, "Secret amounts must go directly to a widget")
     return tostring(value)
@@ -1621,8 +1626,8 @@ app:RefreshWindow(meter, {
     maxAmount = 100,
     combatSources = {
         {
-            name = "Pet",
-            classFilename = "MAGE",
+            name = secret,
+            classFilename = secret,
             isPet = true,
             reaction = 4,
             totalAmount = secret,
@@ -1637,13 +1642,14 @@ assert(
 app:RefreshWindow(meter, {
     maxAmount = 100,
     combatSources = {
-        { name = "Unknown pet", isPet = true, totalAmount = 1, threatPercentage = 1 },
-        { name = "Unknown player", totalAmount = 1, threatPercentage = 1 },
+        { name = "Unknown pet", isPet = true, reaction = secret, totalAmount = 1, threatPercentage = 1 },
+        { name = "Unknown player", classFilename = secret, totalAmount = 1, threatPercentage = 1 },
     },
 })
 for index = 1, 2 do
     assert(meter.rows[index].color[2] == FACTION_BAR_COLORS[5].g, "Unavailable colors use faction color 5")
 end
+assert(meter.rows[2].icon.texture == nil, "Restricted classes have no fallback icon")
 meter.rows[1].entry.scripts.OnEnter()
 assert(not app.detailTooltip or not app.detailTooltip:IsShown(), "Threat does not request spell details")
 app:RefreshWindow(meter, { combatSources = {}, maxAmount = 100 })

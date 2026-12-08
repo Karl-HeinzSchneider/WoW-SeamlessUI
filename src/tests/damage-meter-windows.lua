@@ -747,10 +747,11 @@ frame.rows[1].entry.scripts.OnLeave()
 details.combatSpells, details.totalAmount, details.maxAmount = savedSpells, savedTotal, savedMaximum
 UIParent:SetHeight(200)
 local recapID
+local recap = { event = "SWING_DAMAGE", amount = secret, sourceName = secret }
 C_DeathRecap = {
     GetRecapEvents = function(id)
         recapID = id
-        return { { event = "SWING_DAMAGE", amount = secret, sourceName = secret } }
+        return { recap }
     end,
     GetRecapMaxHealth = function(id)
         assert(id == 99)
@@ -766,6 +767,13 @@ assert(recapID == 99 and detailBar.maximum == secret and detailBar.statusValue =
 assert(detailBar.icon.texture == 89163, "Recap melee bars use the attack spell icon")
 assert(detailBar.name.args[2] == secret and detailBar.value.args[1] == secret)
 assert(not tooltip.targetLabel:IsShown(), "Death recap keeps its existing layout without a Targets category")
+recap.event, recap.spellID, recap.environmentalType = "ENVIRONMENTAL_DAMAGE", secret, secret
+recap.combatSpellDetails = secret
+app:RefreshWindows()
+assert(detailBar.icon.texture == nil and detailBar.statusValue == secret, "Restricted metadata uses fallbacks")
+recap.event = secret
+app:RefreshWindows()
+assert(detailBar.name.args[1] == UNKNOWN and detailBar.name.args[2] == secret)
 frame.rows[1].entry.scripts.OnLeave()
 frame.config.statistic = "DamageDone"
 app:RefreshWindows()

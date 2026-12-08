@@ -99,7 +99,7 @@ function service:OnMeterEvent(event, _, sessionID)
         self.activeSessionID = nil
     else
         self:Discover()
-        if sessionID and self.runtime[sessionID] and not self.deleted[sessionID] then
+        if archive:IsPublic(sessionID) and sessionID and self.runtime[sessionID] and not self.deleted[sessionID] then
             local entry = self.runtime[sessionID]
             self.pending[sessionID] = { entry = entry, readyAt = Now() + RETRY_SECONDS, attempts = 0 }
             if app.live:IsRestricted() then

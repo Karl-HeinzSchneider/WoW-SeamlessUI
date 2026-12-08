@@ -102,6 +102,10 @@ assert(session.combatSources[3].totalAmount == 0)
 assert(session.combatSources[1].threatPercentage == 50)
 assert(service:GetSession(config, "Threat") == session and calls == 3)
 assert(service:GetDuration(config, session) == nil)
+hostile = secret
+local restrictedTarget = app.live:GetThreatSession()
+assert(#restrictedTarget.combatSources == 0 and calls == 3, "Restricted targets do not trigger threat queries")
+hostile = true
 service:BeginRefresh()
 extras = true
 session = service:GetSession(config, "Threat")

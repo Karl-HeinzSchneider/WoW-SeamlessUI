@@ -234,6 +234,16 @@ assert(
     app.live:GetDetails(config, session.combatSources[1], "DamageDone"),
     "Native UI off does not block spell queries"
 )
+local opaque = { opaque = true }
+assert(not archive:IsTable(opaque), "Unreadable tables must not enter the archive")
+local playerRows = session.combatSources
+playerRows[#playerRows + 1] = opaque
+assert(not app.live:GetSession(config, "DamageDone"), "Unreadable source rows make the session unavailable")
+playerRows[#playerRows] = nil
+local spellRows = details[1].player.combatSpells
+spellRows[#spellRows + 1] = opaque
+assert(not app.live:GetDetails(config, playerRows[1], "DamageDone"), "Unreadable spell rows make details unavailable")
+spellRows[#spellRows] = nil
 tracking = true
 local before = reads
 assert(service:GetSession(config, "DamageDone") == session and reads == before, "Matching windows share reads")

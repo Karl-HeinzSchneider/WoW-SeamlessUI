@@ -626,21 +626,36 @@ local function UpdateDetailRow(bar, spell, index, config, details, source, targe
     bar.icon:SetSize(rowHeight, rowHeight)
     app:StyleWindowLabel(bar.name, config)
     app:StyleWindowLabel(bar.value, config)
+    local spellID = spell.spellID
+    if IsPublic(spellID) and spellID == nil then
+        spellID = spell.spellId
+    end
+    if not IsPublic(spellID) or type(spellID) ~= "number" then
+        spellID = nil
+    end
+    local event = details.deathEvents and spell.event
+    local melee = IsPublic(event) and event == "SWING_DAMAGE"
+    local unitDetails = spell.combatSpellDetails
+    if not app.live:IsReadableTable(unitDetails) then
+        unitDetails = nil
+    end
     local name = spell.spellName
     if IsPublic(name) and (name == nil or name == "") then
-        local spellID = spell.spellID or spell.spellId
         name = (spellID and C_Spell.GetSpellName(spellID)) or UNKNOWN
-        if details.deathEvents and spell.event == "SWING_DAMAGE" then
+        if melee then
             name = L["Melee"]
-        elseif details.deathEvents and spell.event == "ENVIRONMENTAL_DAMAGE" and spell.environmentalType then
-            name = _G["ACTION_ENVIRONMENTAL_DAMAGE_" .. string.upper(spell.environmentalType)] or name
+        elseif IsPublic(event) and event == "ENVIRONMENTAL_DAMAGE" then
+            local environmentalType = spell.environmentalType
+            if IsPublic(environmentalType) and type(environmentalType) == "string" then
+                name = _G["ACTION_ENVIRONMENTAL_DAMAGE_" .. string.upper(environmentalType)] or name
+            end
         end
     end
     local unit = spell.creatureName
     if IsPublic(unit) and (unit == nil or unit == "") then
         unit = spell.sourceName
-        if spell.combatSpellDetails then
-            unit = spell.combatSpellDetails.unitName
+        if unitDetails then
+            unit = unitDetails.unitName
         end
     end
     if not inCombat and (not IsPublic(unit) or (unit ~= nil and unit ~= "")) then
@@ -648,15 +663,14 @@ local function UpdateDetailRow(bar, spell, index, config, details, source, targe
     else
         bar.name:SetText(name)
     end
-    local unitDetails = spell.combatSpellDetails or {}
-    local detailClass = PublicClassFilename(unitDetails.unitClassFilename)
-    local spellID = spell.spellID or spell.spellId
-    if details.deathEvents and spell.event == "SWING_DAMAGE" then
+    local detailClass = unitDetails and PublicClassFilename(unitDetails.unitClassFilename)
+    local specIconID = unitDetails and unitDetails.specIconID
+    if melee then
         spellID = 88163
     end
     -- Newer clients can restrict specialization icons in combat; only inspect public IDs.
-    if not IsPublic(unitDetails.specIconID) or (unitDetails.specIconID and unitDetails.specIconID ~= 0) then
-        bar.icon:SetTexture(unitDetails.specIconID)
+    if not IsPublic(specIconID) or (specIconID and specIconID ~= 0) then
+        bar.icon:SetTexture(specIconID)
         bar.icon:SetTexCoord(0.1, 0.9, 0.1, 0.9)
     elseif detailClass then
         bar.icon:SetAtlas(GetClassAtlas(detailClass))
@@ -1062,7 +1076,7 @@ function app:RefreshWindow(frame, session, message)
     frame.session:SetShown(statistic.key ~= "Threat")
     local duration = self.combatService:GetDuration(config, session)
     if
-        not (issecretvalue and issecretvalue(duration))
+        IsPublic(duration)
         and duration
         and duration > 0
         and (preview or config.archiveID or config.sessionID or UnitAffectingCombat("player"))
@@ -1108,7 +1122,7 @@ function app:RefreshWindow(frame, session, message)
     end
     local localIndex
     for index, source in ipairs(sources) do
-        if not detail and source.isLocalPlayer then
+        if not detail and IsPublic(source.isLocalPlayer) and source.isLocalPlayer then
             localIndex = index
             break
         end

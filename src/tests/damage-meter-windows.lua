@@ -358,9 +358,9 @@ app:RebuildWindows()
 assert(not frame.rows[1].icon:IsShown() and frame.rows[1].points.BOTTOMLEFT[4] == 2)
 app.db.profile.skins.default.settings.showIcons = true
 app:RebuildWindows()
-assert(frame.rows[1].icon:IsShown() and frame.rows[1].points.BOTTOMLEFT[4] == 36)
-assert(frame.rows[1]:GetHeight() == 15 and frame.rows[1].entry:GetHeight() == 34)
-assert(frame.rows[1].icon:GetWidth() == 34 and frame.rows[1].icon:GetHeight() == 34)
+assert(frame.rows[1].icon:IsShown() and frame.rows[1].points.BOTTOMLEFT[4] == 32)
+assert(frame.rows[1]:GetHeight() == 14 and frame.rows[1].entry:GetHeight() == 30)
+assert(frame.rows[1].icon:GetWidth() == 30 and frame.rows[1].icon:GetHeight() == 30)
 assert(frame:IsShown() and frame.scrollbar:IsShown())
 assert(frame.rows[1].name.args[2] == secret)
 session.combatSources[1].classFilename = secret
@@ -373,7 +373,7 @@ app:RefreshWindows()
 assert(frame.rows[1].icon.texture:match("ClassIconsTWW%.blp$"), "The War Within uses round class icons")
 assert(frame.rows[1].value.args[1] == secret)
 assert(frame.rows[1].secondaryValue.args[1] == secret, "Restricted rates must go directly to their column")
-assert(frame.rows[1].points.BOTTOMLEFT[4] == 36, "Bar must start immediately after its icon inside the list inset")
+assert(frame.rows[1].points.BOTTOMLEFT[4] == 32, "Bar must start immediately after its icon inside the list inset")
 assert(frame.localRow:IsShown(), "Offscreen local player must stay visible")
 -- Hover details use the selected source/session and accept restricted values unchanged.
 C_Spell = {
@@ -461,7 +461,7 @@ assert(detailBar.percentageValue.text == "", "Restricted percentage inputs stay 
 assert(detailBar.maximum == secret and detailBar.statusValue == secret, "Restricted bar scales go to widget setters")
 assert(detailBar.fill.texture == frame.rows[1].fill.texture, "Detail and main bars share the exact texture")
 assert(detailBar.icon.texture == 1001, "Spell icons come from C_Spell")
-assert(detailBar:GetHeight() == frame.rows[1]:GetHeight() and detailBar.icon:GetWidth() == 34)
+assert(detailBar:GetHeight() == frame.rows[1]:GetHeight() and detailBar.icon:GetWidth() == 30)
 assert(detailBar.color[1] == RAID_CLASS_COLORS.MAGE.r)
 assert(
     detailBar.color[2] == RAID_CLASS_COLORS.MAGE.g
@@ -504,7 +504,10 @@ for _, bar in ipairs({ sourceBar, detailBar }) do
     assert(bar.fill.texture:match("casting_bar_fill%.tga$") and bar.border:IsShown())
     assert(bar.name.points.LEFT[3] > bar:GetHeight() / 2, "The War Within places labels above the fill")
     assert(bar.border.points.TOPLEFT[4] == -2 and bar.border.points.BOTTOMRIGHT[4] == 2)
-    assert(bar.name.font[1] == "cast-bar-font", "The War Within uses the reference font by default")
+    assert(
+        bar.name.font[1] == "cast-bar-font" and bar.name.font[2] == 12,
+        "The War Within uses the reference font by default"
+    )
 end
 local skinSettings = app.db.profile.skins.default.settings
 skinSettings.barStyle = "simple"
@@ -512,7 +515,7 @@ app:RefreshWindows()
 for _, bar in ipairs({ sourceBar, detailBar }) do
     assert(bar.fill.texture:match("ShadedBar%.tga$") and not bar.border:IsShown())
     assert(bar.name.points.LEFT[3] == 0, "Simple centers labels over the fill")
-    assert(bar:GetHeight() == 24 and bar.name.font[1] == "native-meter-font", "Simple retains its height and font")
+    assert(bar:GetHeight() == 20 and bar.name.font[1] == "native-meter-font", "Simple retains its height and font")
 end
 assert(sourceBar.icon.atlas == "MAGE", "Simple restores the native class icon")
 skinSettings.barStyle = "theWarWithin"
@@ -538,7 +541,7 @@ app.db.profile.skins.default.settings.rowHeight, app.db.profile.skins.default.se
 app.db.profile.skins.default.settings.classColors = false
 app:RefreshWindows()
 assert(
-    detailBar:GetHeight() == 21 and detailBar.entry:GetHeight() == 40 and detailBar.icon:GetWidth() == 40,
+    detailBar:GetHeight() == 24 and detailBar.entry:GetHeight() == 40 and detailBar.icon:GetWidth() == 40,
     "Detail rows inherit owner appearance overrides"
 )
 assert(detailBar.color[1] == app:GetWindowSetting(frame.config, "barColor")[1])
@@ -1470,7 +1473,7 @@ app:RebuildWindows()
 assert(setting("Frame width").get() == 615 and registered == app.MAX_WINDOWS)
 callbacks.layout("Modern")
 assert(setting("Frame width").default == app.windowDefaults.width)
-assert(setting("Bar height").default == 24, "Defaults must not capture customized skin values")
+assert(setting("Bar height").default == 20, "Defaults must not capture customized skin values")
 meter.config.anchorTo = nil
 moves[meter](meter, "Modern", "TOPLEFT", 80, -90)
 assert(meter.config.position.point == "TOPLEFT" and meter.config.position.x == 80)

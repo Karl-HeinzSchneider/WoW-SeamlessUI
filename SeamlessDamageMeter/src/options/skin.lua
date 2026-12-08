@@ -6,7 +6,7 @@ app.skinDefaults = {
     windowAlpha = 1,
     showIcons = true,
     font = "Default damage meter",
-    fontSize = 15,
+    fontSize = 12,
     fontFlags = "",
     textColor = { 1, 1, 1, 1 },
     barStyle = "theWarWithin",
@@ -16,7 +16,7 @@ app.skinDefaults = {
     hideCombatTimer = false,
     backgroundColor = { 1, 1, 1, 0.5 },
     headerColor = { 1, 1, 1, 1 },
-    rowHeight = 24,
+    rowHeight = 20,
     rowSpacing = 4,
 }
 function app:BuildSkinOptions()

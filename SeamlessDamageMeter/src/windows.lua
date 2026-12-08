@@ -485,6 +485,12 @@ local function IsPublic(value)
     return not (issecretvalue and issecretvalue(value))
 end
 
+local function PublicClassFilename(value)
+    if IsPublic(value) and value and value ~= "" then
+        return value
+    end
+end
+
 local function Percentage(amount, total)
     if IsPublic(amount) and IsPublic(total) and type(amount) == "number" and type(total) == "number" and total > 0 then
         return math.floor(amount / total * 100 + 0.5)
@@ -620,21 +626,36 @@ local function UpdateDetailRow(bar, spell, index, config, details, source, targe
     bar.icon:SetSize(rowHeight, rowHeight)
     app:StyleWindowLabel(bar.name, config)
     app:StyleWindowLabel(bar.value, config)
+    local spellID = spell.spellID
+    if IsPublic(spellID) and spellID == nil then
+        spellID = spell.spellId
+    end
+    if not IsPublic(spellID) or type(spellID) ~= "number" then
+        spellID = nil
+    end
+    local event = details.deathEvents and spell.event
+    local melee = IsPublic(event) and event == "SWING_DAMAGE"
+    local unitDetails = spell.combatSpellDetails
+    if not app.live:IsReadableTable(unitDetails) then
+        unitDetails = nil
+    end
     local name = spell.spellName
     if IsPublic(name) and (name == nil or name == "") then
-        local spellID = spell.spellID or spell.spellId
         name = (spellID and C_Spell.GetSpellName(spellID)) or UNKNOWN
-        if details.deathEvents and spell.event == "SWING_DAMAGE" then
+        if melee then
             name = L["Melee"]
-        elseif details.deathEvents and spell.event == "ENVIRONMENTAL_DAMAGE" and spell.environmentalType then
-            name = _G["ACTION_ENVIRONMENTAL_DAMAGE_" .. string.upper(spell.environmentalType)] or name
+        elseif IsPublic(event) and event == "ENVIRONMENTAL_DAMAGE" then
+            local environmentalType = spell.environmentalType
+            if IsPublic(environmentalType) and type(environmentalType) == "string" then
+                name = _G["ACTION_ENVIRONMENTAL_DAMAGE_" .. string.upper(environmentalType)] or name
+            end
         end
     end
     local unit = spell.creatureName
     if IsPublic(unit) and (unit == nil or unit == "") then
         unit = spell.sourceName
-        if spell.combatSpellDetails then
-            unit = spell.combatSpellDetails.unitName
+        if unitDetails then
+            unit = unitDetails.unitName
         end
     end
     if not inCombat and (not IsPublic(unit) or (unit ~= nil and unit ~= "")) then
@@ -642,17 +663,17 @@ local function UpdateDetailRow(bar, spell, index, config, details, source, targe
     else
         bar.name:SetText(name)
     end
-    local unitDetails = spell.combatSpellDetails or {}
-    local spellID = spell.spellID or spell.spellId
-    if details.deathEvents and spell.event == "SWING_DAMAGE" then
+    local detailClass = unitDetails and PublicClassFilename(unitDetails.unitClassFilename)
+    local specIconID = unitDetails and unitDetails.specIconID
+    if melee then
         spellID = 88163
     end
     -- Newer clients can restrict specialization icons in combat; only inspect public IDs.
-    if not IsPublic(unitDetails.specIconID) or (unitDetails.specIconID and unitDetails.specIconID ~= 0) then
-        bar.icon:SetTexture(unitDetails.specIconID)
+    if not IsPublic(specIconID) or (specIconID and specIconID ~= 0) then
+        bar.icon:SetTexture(specIconID)
         bar.icon:SetTexCoord(0.1, 0.9, 0.1, 0.9)
-    elseif unitDetails.unitClassFilename and unitDetails.unitClassFilename ~= "" then
-        bar.icon:SetAtlas(GetClassAtlas(unitDetails.unitClassFilename))
+    elseif detailClass then
+        bar.icon:SetAtlas(GetClassAtlas(detailClass))
     else
         bar.icon:SetTexture(spellID and C_Spell.GetSpellTexture(spellID) or nil)
         bar.icon:SetTexCoord(0.1, 0.9, 0.1, 0.9)
@@ -686,10 +707,7 @@ local function UpdateDetailRow(bar, spell, index, config, details, source, targe
     end
     bar:SetMinMaxValues(0, maximum)
     bar:SetValue(amount)
-    local classFilename = unitDetails.unitClassFilename
-    if not classFilename or classFilename == "" then
-        classFilename = source.classFilename
-    end
+    local classFilename = detailClass or PublicClassFilename(source.classFilename)
     local color = RAID_CLASS_COLORS[classFilename]
     if color and app:GetWindowSetting(config, "classColors") then
         bar:SetStatusBarColor(color.r, color.g, color.b, 1)
@@ -929,17 +947,19 @@ local function UpdateRow(row, source, sourceIndex, session, statistic, config)
     app:StyleWindowLabel(row.name, config)
     app:StyleWindowLabel(row.value, config)
     row.name:SetFormattedText(L["%d. %s"], sourceIndex, source.name)
-    if statistic.key == "Threat" and source.isPet then
+    local threat = statistic.key == "Threat"
+    local pet = threat and source.isPet
+    local classFilename = PublicClassFilename(source.classFilename)
+    if pet then
         row.icon:SetTexture(nil)
     elseif not IsPublic(source.specIconID) or (source.specIconID and source.specIconID ~= 0) then
         row.icon:SetTexture(source.specIconID)
         row.icon:SetTexCoord(0.1, 0.9, 0.1, 0.9)
-    elseif source.classFilename and source.classFilename ~= "" then
-        row.icon:SetAtlas(GetClassAtlas(source.classFilename))
+    elseif classFilename then
+        row.icon:SetAtlas(GetClassAtlas(classFilename))
     else
         row.icon:SetTexture(nil)
     end
-    local threat = statistic.key == "Threat"
     local showRate = not threat
         and statistic.key ~= "Interrupts"
         and statistic.key ~= "Dispels"
@@ -965,11 +985,13 @@ local function UpdateRow(row, source, sourceIndex, session, statistic, config)
     else
         row:SetValue(source.totalAmount)
     end
-    local color = RAID_CLASS_COLORS[source.classFilename]
+    local color
+    if pet then
+        color = IsPublic(source.reaction) and FACTION_BAR_COLORS[source.reaction]
+    else
+        color = RAID_CLASS_COLORS[classFilename]
+    end
     if threat then
-        if source.isPet then
-            color = FACTION_BAR_COLORS[source.reaction]
-        end
         color = color or FACTION_BAR_COLORS[5]
     end
     if color and (threat or app:GetWindowSetting(config, "classColors")) then
@@ -1054,7 +1076,7 @@ function app:RefreshWindow(frame, session, message)
     frame.session:SetShown(statistic.key ~= "Threat")
     local duration = self.combatService:GetDuration(config, session)
     if
-        not (issecretvalue and issecretvalue(duration))
+        IsPublic(duration)
         and duration
         and duration > 0
         and (preview or config.archiveID or config.sessionID or UnitAffectingCombat("player"))
@@ -1100,7 +1122,7 @@ function app:RefreshWindow(frame, session, message)
     end
     local localIndex
     for index, source in ipairs(sources) do
-        if not detail and source.isLocalPlayer then
+        if not detail and IsPublic(source.isLocalPlayer) and source.isLocalPlayer then
             localIndex = index
             break
         end

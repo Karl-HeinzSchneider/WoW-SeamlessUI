@@ -221,6 +221,11 @@ local secret = setmetatable({}, {
 function issecretvalue(value)
     return value == secret
 end
+local function RejectSecretKey(_, key)
+    assert(not issecretvalue(key), "Secret color table key")
+end
+setmetatable(RAID_CLASS_COLORS, { __index = RejectSecretKey })
+setmetatable(FACTION_BAR_COLORS, { __index = RejectSecretKey })
 function AbbreviateLargeNumbers(value)
     assert(value ~= secret, "Secret amounts must go directly to a widget")
     return tostring(value)
@@ -742,10 +747,11 @@ frame.rows[1].entry.scripts.OnLeave()
 details.combatSpells, details.totalAmount, details.maxAmount = savedSpells, savedTotal, savedMaximum
 UIParent:SetHeight(200)
 local recapID
+local recap = { event = "SWING_DAMAGE", amount = secret, sourceName = secret }
 C_DeathRecap = {
     GetRecapEvents = function(id)
         recapID = id
-        return { { event = "SWING_DAMAGE", amount = secret, sourceName = secret } }
+        return { recap }
     end,
     GetRecapMaxHealth = function(id)
         assert(id == 99)
@@ -761,6 +767,13 @@ assert(recapID == 99 and detailBar.maximum == secret and detailBar.statusValue =
 assert(detailBar.icon.texture == 89163, "Recap melee bars use the attack spell icon")
 assert(detailBar.name.args[2] == secret and detailBar.value.args[1] == secret)
 assert(not tooltip.targetLabel:IsShown(), "Death recap keeps its existing layout without a Targets category")
+recap.event, recap.spellID, recap.environmentalType = "ENVIRONMENTAL_DAMAGE", secret, secret
+recap.combatSpellDetails = secret
+app:RefreshWindows()
+assert(detailBar.icon.texture == nil and detailBar.statusValue == secret, "Restricted metadata uses fallbacks")
+recap.event = secret
+app:RefreshWindows()
+assert(detailBar.name.args[1] == UNKNOWN and detailBar.name.args[2] == secret)
 frame.rows[1].entry.scripts.OnLeave()
 frame.config.statistic = "DamageDone"
 app:RefreshWindows()
@@ -1621,8 +1634,8 @@ app:RefreshWindow(meter, {
     maxAmount = 100,
     combatSources = {
         {
-            name = "Pet",
-            classFilename = "MAGE",
+            name = secret,
+            classFilename = secret,
             isPet = true,
             reaction = 4,
             totalAmount = secret,
@@ -1637,13 +1650,14 @@ assert(
 app:RefreshWindow(meter, {
     maxAmount = 100,
     combatSources = {
-        { name = "Unknown pet", isPet = true, totalAmount = 1, threatPercentage = 1 },
-        { name = "Unknown player", totalAmount = 1, threatPercentage = 1 },
+        { name = "Unknown pet", isPet = true, reaction = secret, totalAmount = 1, threatPercentage = 1 },
+        { name = "Unknown player", classFilename = secret, totalAmount = 1, threatPercentage = 1 },
     },
 })
 for index = 1, 2 do
     assert(meter.rows[index].color[2] == FACTION_BAR_COLORS[5].g, "Unavailable colors use faction color 5")
 end
+assert(meter.rows[2].icon.texture == nil, "Restricted classes have no fallback icon")
 meter.rows[1].entry.scripts.OnEnter()
 assert(not app.detailTooltip or not app.detailTooltip:IsShown(), "Threat does not request spell details")
 app:RefreshWindow(meter, { combatSources = {}, maxAmount = 100 })

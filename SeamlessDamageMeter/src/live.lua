@@ -18,11 +18,13 @@ function live:GetThreatSession()
         return nil, L["This client does not provide the threat API."]
     end
     local session = { combatSources = {}, maxAmount = 100 }
-    if not UnitExists("target") then
+    local exists = UnitExists("target")
+    if not app.archive:IsPublic(exists) or not exists then
         return session
     end
     session.targetName = GetUnitName("target", true)
-    if not UnitCanAttack("player", "target") or UnitIsPlayer("target") then
+    local canAttack, isPlayer = UnitCanAttack("player", "target"), UnitIsPlayer("target")
+    if not app.archive:IsPublic(canAttack) or not canAttack or not app.archive:IsPublic(isPlayer) or isPlayer then
         return session
     end
     local units = {}
@@ -59,7 +61,8 @@ function live:GetThreatSession()
     local sortable = true
     for _, candidate in ipairs(units) do
         local unit = candidate.token
-        if UnitExists(unit) then
+        local unitExists = UnitExists(unit)
+        if app.archive:IsPublic(unitExists) and unitExists then
             local duplicate = false
             for _, previous in ipairs(seen) do
                 local same = UnitIsUnit(unit, previous)
@@ -128,6 +131,18 @@ function live:IsReadableTable(value)
         return false
     end
     return not canaccesstable or canaccesstable(value)
+end
+
+local function HasReadableRows(rows)
+    if not live:IsReadableTable(rows) then
+        return false
+    end
+    for _, row in ipairs(rows) do
+        if not live:IsReadableTable(row) then
+            return false
+        end
+    end
+    return true
 end
 
 function live:IsAvailable()
@@ -216,7 +231,7 @@ function live:GetSession(config, key)
             meterType
         )
     end
-    if not ok or not self:IsReadableTable(session) or not self:IsReadableTable(session.combatSources) then
+    if not ok or not self:IsReadableTable(session) or not HasReadableRows(session.combatSources) then
         return nil, L["Combat data is temporarily unavailable."]
     end
     return session
@@ -232,8 +247,11 @@ function live:GetDetails(config, source, key)
         then
             local ok, events = pcall(C_DeathRecap.GetRecapEvents, source.deathRecapID)
             local healthOK, health = pcall(C_DeathRecap.GetRecapMaxHealth, source.deathRecapID)
-            if ok and healthOK then
-                return { deathEvents = events or {}, maxAmount = health }
+            if ok and healthOK and app.archive:IsPublic(events) and events == nil then
+                events = {}
+            end
+            if ok and healthOK and HasReadableRows(events) then
+                return { deathEvents = events, maxAmount = health }
             end
             return nil, L["Death recap is temporarily unavailable."]
         end
@@ -277,7 +295,7 @@ function live:GetDetails(config, source, key)
             creature
         )
     end
-    if not ok or not self:IsReadableTable(details) or not self:IsReadableTable(details.combatSpells) then
+    if not ok or not self:IsReadableTable(details) or not HasReadableRows(details.combatSpells) then
         return nil, L["Source details are temporarily unavailable."]
     end
     return details

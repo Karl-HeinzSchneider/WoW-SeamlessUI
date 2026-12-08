@@ -10,7 +10,10 @@ function archive:IsPublic(value)
 end
 
 function archive:IsTable(value)
-    return self:IsPublic(value) and type(value) == "table" and not (issecrettable and issecrettable(value))
+    return self:IsPublic(value)
+        and type(value) == "table"
+        and (not canaccesstable or canaccesstable(value))
+        and not (issecrettable and issecrettable(value))
 end
 
 local sourceFields = {
@@ -118,12 +121,16 @@ function archive:CopyDetails(details)
     if not result then
         return nil
     end
-    if details.deathEvents then
-        if not self:IsTable(details.deathEvents) then
+    local deathEvents = details.deathEvents
+    if not self:IsPublic(deathEvents) then
+        return nil
+    end
+    if deathEvents then
+        if not self:IsTable(deathEvents) then
             return nil
         end
         result.deathEvents = {}
-        for _, event in ipairs(details.deathEvents) do
+        for _, event in ipairs(deathEvents) do
             local copy = self:CopyFields(event, recapFields)
             if not copy or type(copy.amount) ~= "number" then
                 return nil
@@ -143,7 +150,11 @@ function archive:CopyDetails(details)
             if not copy or type(copy.totalAmount) ~= "number" then
                 return nil
             end
-            copy.combatSpellDetails = self:CopyFields(spell.combatSpellDetails or {}, unitFields)
+            local unit = spell.combatSpellDetails
+            if not self:IsPublic(unit) then
+                return nil
+            end
+            copy.combatSpellDetails = self:CopyFields(unit or {}, unitFields)
             if not copy.combatSpellDetails then
                 return nil
             end

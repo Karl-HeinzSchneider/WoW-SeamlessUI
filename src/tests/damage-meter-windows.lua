@@ -377,11 +377,15 @@ assert(frame.rows[1].points.BOTTOMLEFT[4] == 32, "Bar must start immediately aft
 assert(frame.localRow:IsShown(), "Offscreen local player must stay visible")
 -- Hover details use the selected source/session and accept restricted values unchanged.
 C_Spell = {
-    GetSpellName = function()
-        return "Fireball"
+    GetSpellName = function(id)
+        if id ~= secret then
+            return "Fireball"
+        end
     end,
     GetSpellTexture = function(id)
-        return 1000 + id
+        if id ~= secret then
+            return 1000 + id
+        end
     end,
 }
 local sourceReads, detailGUID, detailCreature = 0
@@ -499,6 +503,25 @@ frame.rows[1].entry.scripts.OnEnter()
 detailBar = tooltip.rows[1]
 assert(detailBar.percentageValue.args[1] == 25, "Public spell shares occupy a separate percentage column")
 assert(app.detailTooltip == tooltip and tooltip.rows[1] == detailBar, "The panel and its bars are pooled")
+local getSpellName, getSpellTexture = C_Spell.GetSpellName, C_Spell.GetSpellTexture
+C_Spell.GetSpellName = function(id)
+    assert(id == secret, "The spell API receives the restricted ID")
+    return secret
+end
+C_Spell.GetSpellTexture = function(id)
+    assert(id == secret, "The icon API receives the restricted ID")
+    return secret
+end
+details.combatSpells[1].spellID = secret
+app:RefreshWindows()
+assert(detailBar.name.text == secret and detailBar.icon.texture == secret, "Hover displays restricted spell lookups")
+frame.rows[1].entry.scripts.OnMouseUp(nil, "LeftButton")
+assert(frame.rows[1].name.text == secret and frame.rows[1].icon.texture == secret, "Drill-down uses the same lookups")
+details.combatSpells[1].spellID = 1
+C_Spell.GetSpellName, C_Spell.GetSpellTexture = getSpellName, getSpellTexture
+frame:GetScript("OnMouseUp")(frame, "RightButton")
+frame.rows[1].entry.scripts.OnEnter()
+
 local sourceBar = frame.rows[1]
 for _, bar in ipairs({ sourceBar, detailBar }) do
     assert(bar.fill.texture:match("casting_bar_fill%.tga$") and bar.border:IsShown())

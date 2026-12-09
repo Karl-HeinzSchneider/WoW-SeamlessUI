@@ -695,7 +695,7 @@ local function UpdateDetailRow(bar, spell, index, config, details, source, targe
     if IsPublic(spellID) and spellID == nil then
         spellID = spell.spellId
     end
-    if not IsPublic(spellID) or type(spellID) ~= "number" then
+    if IsPublic(spellID) and type(spellID) ~= "number" then
         spellID = nil
     end
     local event = details.deathEvents and spell.event
@@ -706,7 +706,13 @@ local function UpdateDetailRow(bar, spell, index, config, details, source, targe
     end
     local name = spell.spellName
     if IsPublic(name) and (name == nil or name == "") then
-        name = (spellID and C_Spell.GetSpellName(spellID)) or UNKNOWN
+        -- Both spell lookups accept secret identifiers in tainted addon code.
+        if not IsPublic(spellID) or spellID ~= nil then
+            name = C_Spell.GetSpellName(spellID)
+        end
+        if IsPublic(name) and (name == nil or name == "") then
+            name = UNKNOWN
+        end
         if melee then
             name = L["Melee"]
         elseif IsPublic(event) and event == "ENVIRONMENTAL_DAMAGE" then
@@ -740,7 +746,11 @@ local function UpdateDetailRow(bar, spell, index, config, details, source, targe
     elseif detailClass then
         bar.icon:SetAtlas(GetClassAtlas(detailClass))
     else
-        bar.icon:SetTexture(spellID and C_Spell.GetSpellTexture(spellID) or nil)
+        local texture
+        if not IsPublic(spellID) or spellID ~= nil then
+            texture = C_Spell.GetSpellTexture(spellID)
+        end
+        bar.icon:SetTexture(texture)
         bar.icon:SetTexCoord(0.1, 0.9, 0.1, 0.9)
     end
     local amount = spell.totalAmount

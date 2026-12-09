@@ -558,25 +558,43 @@ local function SetClassIcon(icon, config, classFilename)
     return true
 end
 
+local function HasShareTotal(total)
+    return IsPublic(total) and type(total) == "number" and total > 0
+end
+
 local function Percentage(amount, total)
-    if IsPublic(amount) and IsPublic(total) and type(amount) == "number" and type(total) == "number" and total > 0 then
+    if HasShareTotal(total) and IsPublic(amount) and type(amount) == "number" then
         return math.floor(amount / total * 100 + 0.5)
     end
 end
 
-local function SetNumericText(label, value, rate)
+local function SetNumericText(label, value, rate, scale)
     if not IsPublic(value) then
         label:SetFormattedText(rate and "%.1f" or "%.0f", value)
     elseif type(value) == "number" then
-        label:SetText(BreakUpLargeNumbers(tonumber(string.format("%.0f", value))))
+        local rounded = string.format("%.0f", value)
+        if rate and math.abs(value) < 100 and value % 1 ~= 0 then
+            label:SetFormattedText("%.1f", value)
+        else
+            label:SetText(BreakUpLargeNumbers(tonumber(rounded)))
+        end
+        -- Keep the columns aligned and size unusually large public numbers on their own.
+        local digits = #rounded
+        local typicalDigits = rate and 5 or 7
+        if digits > typicalDigits then
+            local groupedLength = digits + math.floor((digits - 1) / 3)
+            local typicalLength = typicalDigits + math.floor((typicalDigits - 1) / 3)
+            scale = scale * typicalLength / groupedLength
+        end
     else
         label:SetText("")
     end
+    label:SetTextScale(scale)
 end
 
--- Fixed columns use public layout settings, never the width of restricted combat text.
-local percentageMeasure, numberMeasure
-local function SetRowValues(row, config, amount, rate, percentage, enemyPercentage, showRate, rateFirst, showEnemy)
+-- Measure fixed samples in the chosen font, never the combat text itself.
+local percentageMeasure, totalMeasure, rateMeasure
+local function SetRowValues(row, config, amount, rate, percentage, enemyPercentage, columns)
     local labelY = LayoutBar(row, config, app:GetWindowSetting(config, "showIcons"))
     app:StyleWindowLabel(row.name, config, true)
     local labels = { row.enemyPercentageValue, row.value, row.secondaryValue, row.percentageValue }
@@ -586,36 +604,39 @@ local function SetRowValues(row, config, amount, rate, percentage, enemyPercenta
         percentageMeasure = Label(UIParent)
         percentageMeasure:Hide()
         percentageMeasure:SetText("100%")
-        numberMeasure = Label(UIParent)
-        numberMeasure:Hide()
-        numberMeasure:SetText(BreakUpLargeNumbers(888888888))
+        totalMeasure = Label(UIParent)
+        totalMeasure:Hide()
+        totalMeasure:SetText(BreakUpLargeNumbers(8888888))
+        rateMeasure = Label(UIParent)
+        rateMeasure:Hide()
+        rateMeasure:SetText(BreakUpLargeNumbers(88888) .. ".8")
     end
     app:StyleWindowLabel(percentageMeasure, config, true)
+    app:StyleWindowLabel(totalMeasure, config, true)
+    app:StyleWindowLabel(rateMeasure, config, true)
     local percentageWidth = math.ceil(percentageMeasure:GetStringWidth()) + 4
-    app:StyleWindowLabel(numberMeasure, config, true)
-    local numberWidth = math.ceil(numberMeasure:GetStringWidth()) + 4
-    local widths = { percentageWidth, numberWidth, numberWidth, percentageWidth }
+    local totalWidth = math.ceil(totalMeasure:GetStringWidth()) + 4
+    local rateWidth = math.ceil(rateMeasure:GetStringWidth()) + 4
+    local rateFirst = columns.rateFirst
+    local widths = {
+        percentageWidth,
+        rateFirst and rateWidth or totalWidth,
+        rateFirst and totalWidth or rateWidth,
+        percentageWidth,
+    }
     local numbers = app:GetWindowSetting(config, "numbers")
     local complete = numbers ~= "minimal" and numbers ~= "compact"
-    local showPercentage = complete or (numbers == "compact" and not showRate)
-    showEnemy = showEnemy and complete
-    local shown = { showEnemy, true, showRate and numbers ~= "minimal", showPercentage }
-    local total, count, reserved = 0, 0, 0
-    for index = 1, 4 do
-        -- Reserve the target share even when hidden so shared numeric columns stay aligned.
-        if index == 1 or shown[index] then
-            count = count + 1
-            if index == 1 or index == 4 then
-                reserved = reserved + widths[index]
-            else
-                total = total + widths[index]
-            end
-        end
-    end
+    local showPercentage = columns.share and (complete or (numbers == "compact" and not columns.rate))
+    local showEnemy = columns.enemy and complete
+    local shown = { showEnemy, true, columns.rate and numbers ~= "minimal", showPercentage }
+    local fixedWidth = (showPercentage and percentageWidth + gap or 0) + (showEnemy and percentageWidth + gap or 0)
+    local numericWidth = widths[2] + (shown[3] and widths[3] or 0)
     local available = app:GetWindowSetting(config, "width")
         - (app:GetWindowSetting(config, "showIcons") and app:GetWindowRowHeight(config) or 0)
-        - 30
-    local factor = math.min(1, math.max(1, available * 0.7 - reserved - gap * (count - 1)) / total)
+        - 36
+    -- Give names at least a third of the usable line before reducing the numeric font.
+    local budget = available * 2 / 3 - fixedWidth - (shown[3] and gap or 0)
+    local factor = math.min(1, math.max(1, budget) / numericWidth)
     local offset = 3
     for index = 4, 1, -1 do
         local label = labels[index]
@@ -624,7 +645,6 @@ local function SetRowValues(row, config, amount, rate, percentage, enemyPercenta
         label:ClearAllPoints()
         local width = widths[index] * ((index == 1 or index == 4) and 1 or factor)
         label:SetWidth(width)
-        label:SetTextScale((index == 2 or index == 3) and factor or 1)
         label:SetShown(shown[index] and true or false)
         if shown[index] then
             label:SetPoint("RIGHT", row, "RIGHT", -offset, labelY)
@@ -633,13 +653,19 @@ local function SetRowValues(row, config, amount, rate, percentage, enemyPercenta
     end
     row.name:ClearAllPoints()
     row.name:SetPoint("LEFT", 2, labelY)
-    row.name:SetPoint("RIGHT", showEnemy and row.enemyPercentageValue or row.value, "LEFT", -gap, 0)
+    row.name:SetPoint(
+        "RIGHT",
+        showEnemy and enemyPercentage ~= nil and row.enemyPercentageValue or row.value,
+        "LEFT",
+        -gap,
+        0
+    )
     local primary, secondary = amount, rate
     if rateFirst then
         primary, secondary = rate, amount
     end
-    SetNumericText(row.value, primary, rateFirst)
-    SetNumericText(row.secondaryValue, secondary, not rateFirst)
+    SetNumericText(row.value, primary, rateFirst, factor)
+    SetNumericText(row.secondaryValue, secondary, not rateFirst, factor)
     if not IsPublic(percentage) or percentage ~= nil then
         row.percentageValue:SetFormattedText("%d%%", percentage)
     else
@@ -760,17 +786,12 @@ local function UpdateDetailRow(bar, spell, index, config, details, source, targe
     local total = spell.isTarget and targetDetails.totalAmount or details.totalAmount
     local percentage = Percentage(amount, total)
     local enemyPercentage = spell.isTarget and spell.enemyShare and math.floor(spell.enemyShare + 0.5) or nil
-    SetRowValues(
-        bar,
-        config,
-        amount,
-        rate,
-        percentage,
-        enemyPercentage,
-        showRate,
-        statistic.rate,
-        showEnemy and spell.isTarget
-    )
+    SetRowValues(bar, config, amount, rate, percentage, enemyPercentage, {
+        rate = showRate,
+        rateFirst = statistic.rate,
+        share = HasShareTotal(details.totalAmount) or (targetDetails and HasShareTotal(targetDetails.totalAmount)),
+        enemy = showEnemy,
+    })
     -- The API provides the scale; restricted amounts go directly to the widgets.
     local maximum = spell.isTarget and targetDetails.maxAmount or details.maxAmount
     if IsPublic(maximum) and maximum == nil then
@@ -1004,7 +1025,7 @@ CreateRow = function(frame, index)
     return row
 end
 
-local function UpdateRow(row, source, sourceIndex, session, statistic, config)
+local function UpdateRow(row, source, sourceIndex, session, statistic, config, showShare)
     local interactive = not config.noninteractive or (app.IsEditingWindows and app:IsEditingWindows()) or false
     row.entry:EnableMouse(interactive)
     row.entry:EnableMouseWheel(interactive)
@@ -1044,9 +1065,7 @@ local function UpdateRow(row, source, sourceIndex, session, statistic, config)
         source.amountPerSecond,
         percentage,
         nil,
-        showRate,
-        statistic.rate,
-        false
+        { rate = showRate, rateFirst = statistic.rate, share = showShare }
     )
     row:SetMinMaxValues(0, threat and 100 or session.maxAmount)
     if threat then
@@ -1197,20 +1216,26 @@ function app:RefreshWindow(frame, session, message)
         end
     end
     local localIndex
-    for index, source in ipairs(sources) do
-        if not detail and IsPublic(source.isLocalPlayer) and source.isLocalPlayer then
-            localIndex = index
-            break
+    local showShare = statistic.key == "Threat"
+    if not detail then
+        local hasTotal = session and HasShareTotal(session.totalAmount)
+        for index, source in ipairs(sources) do
+            if not localIndex and IsPublic(source.isLocalPlayer) and source.isLocalPlayer then
+                localIndex = index
+            end
+            if hasTotal and IsPublic(source.totalAmount) and type(source.totalAmount) == "number" then
+                showShare = true
+            end
+            if localIndex and (showShare or not hasTotal) then
+                break
+            end
         end
     end
     local rowHeight = self:GetWindowRowHeight(config)
     local rowSpacing = self:GetWindowSetting(config, "rowSpacing")
-    local capacity = math.max(
-        1,
-        math.floor(
-            (self:GetWindowSetting(config, "height") - HEADER_HEIGHT - 8 + rowSpacing) / (rowHeight + rowSpacing)
-        )
-    )
+    local viewportRows = (self:GetWindowSetting(config, "height") - HEADER_HEIGHT - 8 + rowSpacing)
+        / (rowHeight + rowSpacing)
+    local capacity = math.max(1, math.floor(viewportRows))
     local favoritesShown = frame.favorites:IsShown()
     local count = favoritesShown and (self.db.profile.maxVisibleFavorites + 1) or #sources
     local offsetKey = ScrollOffsetKey(frame)
@@ -1228,10 +1253,8 @@ function app:RefreshWindow(frame, session, message)
     local pinTop = localIndex and localIndex <= frame.offset
     local pinBottom = localIndex and localIndex > frame.offset + capacity
     local pinned = not favoritesShown and not collapsed and (pinTop or pinBottom)
-    local visibleCount = collapsed and 0 or math.min(capacity, #sources - frame.offset)
-    if pinned then
-        visibleCount = visibleCount - 1
-    end
+    local visibleSlots = pinned and capacity - 1 or math.max(capacity, math.ceil(viewportRows))
+    local visibleCount = collapsed and 0 or math.min(visibleSlots, #sources - frame.offset)
     for index, row in ipairs(frame.rows) do
         if favoritesShown or index > visibleCount then
             row:Hide()
@@ -1268,7 +1291,7 @@ function app:RefreshWindow(frame, session, message)
                 false
             )
         else
-            UpdateRow(row, source, sourceIndex, session, statistic, config)
+            UpdateRow(row, source, sourceIndex, session, statistic, config, showShare)
         end
     end
     if frame.localRow and not pinned then
@@ -1282,7 +1305,7 @@ function app:RefreshWindow(frame, session, message)
         entry:ClearAllPoints()
         entry:SetPoint("TOPLEFT", 0, -(slot - 1) * (rowHeight + rowSpacing))
         entry:SetPoint("RIGHT", 0, 0)
-        UpdateRow(row, sources[localIndex], localIndex, session, statistic, config)
+        UpdateRow(row, sources[localIndex], localIndex, session, statistic, config, showShare)
     end
     frame.message:SetText(
         message or (config.statistic == "AvoidableDamageTaken" and DAMAGE_METER_AVOIDABLE_DAMAGE_NOT_ACTIVE) or ""

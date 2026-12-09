@@ -1100,7 +1100,13 @@ assert(frame.offset == 7 and frame.localRow:IsShown(), "The pinned row returns w
 session.combatSources[8].totalAmount = 12345
 session.combatSources[8].amountPerSecond = 2.8
 app:RefreshWindows()
-assert(frame.rows[1].value.text == "12,345" and frame.rows[1].secondaryValue.text == "3")
+assert(frame.rows[1].value.text == "12,345" and frame.rows[1].secondaryValue.args[1] == 2.8)
+assert(not frame.rows[1].percentageValue:IsShown(), "Unavailable shares must leave room for names")
+assert(
+    frame.rows[1].secondaryValue.points.RIGHT[4] == -3,
+    "The rate moves to the right edge when shares are unavailable"
+)
+assert(frame.rows[1].value.textScale == 1 and frame.rows[1].secondaryValue.textScale == 1)
 for _, sample in ipairs({
     { 999, "999" },
     { 1000, "1,000" },
@@ -1118,14 +1124,14 @@ assert(
         and frame.rows[1].value.points.RIGHT[4] == frame.rows[2].value.points.RIGHT[4],
     "Main meter columns align independently of public or restricted value text"
 )
+session.totalAmount = 24690
+app:RefreshWindows()
 assert(
     frame.rows[1].name.points.RIGHT[2] == frame.rows[1].value
         and frame.rows[1].value.points.RIGHT[4] < frame.rows[1].secondaryValue.points.RIGHT[4]
         and frame.rows[1].secondaryValue.points.RIGHT[4] < frame.rows[1].percentageValue.points.RIGHT[4],
     "Name, amount, rate and percentage occupy non-overlapping columns"
 )
-session.totalAmount = 24690
-app:RefreshWindows()
 assert(frame.rows[1].percentageValue.args[1] == 50)
 session.totalAmount = 12345
 local previousWidth = frame.config.overrides.width
@@ -1141,13 +1147,14 @@ assert(
 frame.config.overrides.width = previousWidth
 session.totalAmount = secret
 app:RefreshWindows()
+assert(not frame.rows[1].percentageValue:IsShown(), "Restricted totals release the share column")
 assert(frame.rows[1].percentageValue.text == "", "Restricted totals clear a previously visible public percentage")
 session.totalAmount = nil
 frame.config.statistic = "Dps"
 app:RefreshWindows()
 assert(frame.rows[1]:IsShown())
 assert(
-    frame.rows[1].value.text == "3" and frame.rows[1].secondaryValue.text == "12,345",
+    frame.rows[1].value.args[1] == 2.8 and frame.rows[1].secondaryValue.text == "12,345",
     "Rate display must swap primary and secondary values"
 )
 frame.config.overrides.numbers = "minimal"
@@ -1157,11 +1164,13 @@ assert(not frame.rows[1].percentageValue:IsShown(), "Minimal hides the share col
 frame.config.overrides.numbers = "compact"
 frame.config.statistic = "Dps"
 app:RefreshWindows()
-assert(frame.rows[1].value.text == "3" and frame.rows[1].secondaryValue:IsShown())
+assert(frame.rows[1].value.args[1] == 2.8 and frame.rows[1].secondaryValue:IsShown())
 assert(not frame.rows[1].percentageValue:IsShown(), "Compact shows rate and total without share")
 frame.config.overrides.numbers = "complete"
+session.totalAmount = 24690
 app:RefreshWindows()
 assert(frame.rows[1].secondaryValue:IsShown() and frame.rows[1].percentageValue:IsShown())
+session.totalAmount = nil
 frame.config.overrides.numbers = nil
 frame.config.statistic = "Interrupts"
 Enum.DamageMeterType.Interrupts = 2

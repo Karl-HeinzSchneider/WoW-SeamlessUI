@@ -27,8 +27,8 @@ checks.
 
 - Use the exported client API under `../_data/wow_forever` when adding statistics.
 - Names and amounts can be secret: pass them straight to FontString/StatusBar setters; never
-  compare, sort, concatenate or calculate with them. Only public amounts are abbreviated;
-  percentages with a secret input are left blank. Keep the client's order and never modify
+  compare, sort, concatenate or calculate with them. Public amounts use full, locale-grouped
+  numbers. Percentages with a secret input are left blank. Keep the client's order and never modify
   returned tables.
 - Live readability uses `canaccesstable` and lets secret leaves reach widgets; never use the
   archive's `issecrettable` rejection for live rendering.

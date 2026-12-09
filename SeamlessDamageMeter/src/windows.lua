@@ -568,23 +568,14 @@ local function SetNumericText(label, value, rate)
     if not IsPublic(value) then
         label:SetFormattedText(rate and "%.1f" or "%.0f", value)
     elseif type(value) == "number" then
-        local magnitude = math.abs(value)
-        if magnitude >= 1000000000 then
-            label:SetText(string.format("%.1fb", value / 1000000000))
-        elseif magnitude >= 1000000 then
-            label:SetText(string.format("%.1fm", value / 1000000))
-        elseif magnitude >= 1000 then
-            label:SetText(string.format("%.1fk", value / 1000))
-        else
-            label:SetText(string.format("%.0f", value))
-        end
+        label:SetText(BreakUpLargeNumbers(tonumber(string.format("%.0f", value))))
     else
-        label:SetText(value ~= nil and AbbreviateLargeNumbers(value) or "")
+        label:SetText("")
     end
 end
 
 -- Fixed columns use public layout settings, never the width of restricted combat text.
-local percentageMeasure
+local percentageMeasure, numberMeasure
 local function SetRowValues(row, config, amount, rate, percentage, enemyPercentage, showRate, rateFirst, showEnemy)
     local labelY = LayoutBar(row, config, app:GetWindowSetting(config, "showIcons"))
     app:StyleWindowLabel(row.name, config, true)
@@ -595,10 +586,15 @@ local function SetRowValues(row, config, amount, rate, percentage, enemyPercenta
         percentageMeasure = Label(UIParent)
         percentageMeasure:Hide()
         percentageMeasure:SetText("100%")
+        numberMeasure = Label(UIParent)
+        numberMeasure:Hide()
+        numberMeasure:SetText(BreakUpLargeNumbers(888888888))
     end
     app:StyleWindowLabel(percentageMeasure, config, true)
     local percentageWidth = math.ceil(percentageMeasure:GetStringWidth()) + 4
-    local widths = { percentageWidth, fontSize * 3, fontSize * 3, percentageWidth }
+    app:StyleWindowLabel(numberMeasure, config, true)
+    local numberWidth = math.ceil(numberMeasure:GetStringWidth()) + 4
+    local widths = { percentageWidth, numberWidth, numberWidth, percentageWidth }
     local numbers = app:GetWindowSetting(config, "numbers")
     local complete = numbers ~= "minimal" and numbers ~= "compact"
     local showPercentage = complete or (numbers == "compact" and not showRate)
@@ -628,6 +624,7 @@ local function SetRowValues(row, config, amount, rate, percentage, enemyPercenta
         label:ClearAllPoints()
         local width = widths[index] * ((index == 1 or index == 4) and 1 or factor)
         label:SetWidth(width)
+        label:SetTextScale((index == 2 or index == 3) and factor or 1)
         label:SetShown(shown[index] and true or false)
         if shown[index] then
             label:SetPoint("RIGHT", row, "RIGHT", -offset, labelY)
@@ -1230,8 +1227,15 @@ function app:RefreshWindow(frame, session, message)
         frame.thumb:SetHeight(math.max(23, frame.scrollbar:GetHeight() * capacity / count))
     end
     frame.updatingScroll = false
+    local pinTop = localIndex and localIndex <= frame.offset
+    local pinBottom = localIndex and localIndex > frame.offset + capacity
+    local pinned = not favoritesShown and not collapsed and (pinTop or pinBottom)
+    local visibleCount = collapsed and 0 or math.min(capacity, #sources - frame.offset)
+    if pinned then
+        visibleCount = visibleCount - 1
+    end
     for index, row in ipairs(frame.rows) do
-        if favoritesShown or collapsed or index > math.min(capacity + 1, #sources - frame.offset) then
+        if favoritesShown or index > visibleCount then
             row:Hide()
         end
     end
@@ -1244,12 +1248,13 @@ function app:RefreshWindow(frame, session, message)
         return
     end
     -- Preserve the client's ordering. Never compare, sort or calculate with secret combat values.
-    for index = 1, math.min(capacity + 1, #sources - frame.offset) do
+    for index = 1, visibleCount do
         local sourceIndex = index + frame.offset
         local source = sources[sourceIndex]
         local row = frame.rows[index] or CreateRow(frame, index)
         row.entry:ClearAllPoints()
-        row.entry:SetPoint("TOPLEFT", 0, -(index - 1) * (rowHeight + rowSpacing))
+        local slot = pinned and pinTop and index + 1 or index
+        row.entry:SetPoint("TOPLEFT", 0, -(slot - 1) * (rowHeight + rowSpacing))
         row.entry:SetPoint("RIGHT", 0, 0)
         if detail then
             row.source, row.preview = nil, nil
@@ -1268,7 +1273,6 @@ function app:RefreshWindow(frame, session, message)
             UpdateRow(row, source, sourceIndex, session, statistic, config)
         end
     end
-    local pinned = not collapsed and localIndex and (localIndex <= frame.offset or localIndex > frame.offset + capacity)
     if frame.localRow and not pinned then
         frame.localRow:Hide()
     end
@@ -1276,17 +1280,10 @@ function app:RefreshWindow(frame, session, message)
         local row = frame.localRow or CreateRow(frame, 0)
         frame.localRow = row
         local entry = row.entry
-        entry:SetParent(frame)
-        entry:SetFrameLevel(frame.body:GetFrameLevel() + 10)
+        local slot = pinTop and 1 or capacity
         entry:ClearAllPoints()
-        entry:SetPoint(
-            localIndex <= frame.offset and "TOPLEFT" or "BOTTOMLEFT",
-            frame.body,
-            localIndex <= frame.offset and "TOPLEFT" or "BOTTOMLEFT",
-            0,
-            localIndex <= frame.offset and 3 or -3
-        )
-        entry:SetPoint("RIGHT", frame.body, "RIGHT", 0, 0)
+        entry:SetPoint("TOPLEFT", 0, -(slot - 1) * (rowHeight + rowSpacing))
+        entry:SetPoint("RIGHT", 0, 0)
         UpdateRow(row, sources[localIndex], localIndex, session, statistic, config)
     end
     frame.message:SetText(

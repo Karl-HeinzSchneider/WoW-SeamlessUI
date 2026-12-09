@@ -15,6 +15,7 @@
 ---@field statistics table[]
 ---@field MAX_WINDOWS integer
 ---@field skinDefaults table
+---@field GetWindowRowHeight fun(self: SeamlessDamageMeter, config: table): number
 ---@field skinOptions table
 ---@field newSkinName string?
 ---@field windowDefaults table

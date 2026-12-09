@@ -109,10 +109,10 @@ assert(defaults.visibleLines.step == 0.25 and defaults.showResizeHandle.get() ==
 fresh.overrides.fixedHeight = true
 for _, lines in ipairs({ 7, 7.25, 7.5, 7.75 }) do
     fresh.overrides.visibleLines = lines
-    assert(app:GetWindowSetting(fresh, "height") == 40 + lines * 28 - 4)
+    assert(app:GetWindowSetting(fresh, "height") == 40 + lines * 34 - 4)
 end
-app.db.profile.skins.default.settings.rowHeight, app.db.profile.skins.default.settings.rowSpacing = 20, 2
-assert(app:GetWindowSetting(fresh, "height") == 40 + 7.75 * 22 - 2)
+app.db.profile.skins.default.settings.rowHeight, app.db.profile.skins.default.settings.rowSpacing = 18, 2
+assert(app:GetWindowSetting(fresh, "height") == 40 + 7.75 * 30 - 2)
 fresh.overrides.fixedHeight = false
 assert(app:GetWindowSetting(fresh, "height") == app.db.profile.windowDefaults.height)
 fresh.overrides.fixedHeight, fresh.overrides.visibleLines = nil, nil
@@ -130,7 +130,7 @@ app.db.profile.skins[skinID].settings.textColor[1] = 0.25
 assert(app.db.profile.skins.default.settings.textColor[1] == 1)
 app.db.profile.skins[skinID].settings.rowHeight = 30
 assert(app:GetWindowSetting(fresh, "rowHeight") == 30)
-assert(app:GetWindowSetting(old, "rowHeight") == 24)
+assert(app:GetWindowSetting(old, "rowHeight") == 20)
 app:PrepareWindowSettings()
 assert(fresh.skin == skinID and app:GetWindowSetting(fresh, "rowHeight") == 30)
 assert(app:AddSkin("  ") == nil)

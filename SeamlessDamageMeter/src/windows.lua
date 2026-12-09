@@ -8,6 +8,46 @@ app.windowFrames = {}
 local HEADER_HEIGHT = 32
 local SESSION_MENU_MAX_HEIGHT = 240
 local CreateRow
+local SELECTOR_FONT = "GameFontNormalMed1"
+local statisticMeasure
+local BAR_TEXTURES = "Interface\\AddOns\\SeamlessDamageMeter\\Textures\\"
+
+local CASTING_BAR_ART = "Interface\\CastingBar\\UICastingBar2x"
+
+local function LayoutBar(row, config, showIcon)
+    local castBar = app:GetWindowSetting(config, "barStyle") ~= "simple"
+    local rowHeight = app:GetWindowRowHeight(config)
+    local iconWidth = showIcon and rowHeight or 0
+    if row.castBarStyle ~= castBar then
+        row.castBarStyle = castBar
+        row.fill:SetTexture(BAR_TEXTURES .. (castBar and "casting_bar_fill.tga" or "ShadedBar.tga"))
+        row.background:ClearAllPoints()
+        if castBar then
+            -- Use the same casting bar regions and outsets as the Details skin for Blizzard's meter.
+            row.background:SetTexture(CASTING_BAR_ART)
+            row.background:SetTexCoord(0.0009765625, 0.4130859375, 0.3671875, 0.41796875)
+            row.background:SetPoint("TOPLEFT", row, "TOPLEFT", -1, 1)
+            row.background:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 1, -1)
+        else
+            row.background:SetColorTexture(0, 0, 0, 0.35)
+            row.background:SetAllPoints(row)
+        end
+        row.border:SetShown(castBar)
+    end
+    row:ClearAllPoints()
+    if castBar then
+        local fontSize = app:GetWindowSetting(config, "fontSize")
+        local barHeight = math.max(6, rowHeight - fontSize - 4)
+        row:SetHeight(barHeight)
+        row:SetPoint("BOTTOMLEFT", row.entry, "BOTTOMLEFT", iconWidth + 2, 2)
+        row:SetPoint("BOTTOMRIGHT", row.entry, "BOTTOMRIGHT", -6, 2)
+        return barHeight / 2 + fontSize * 0.45 + 1
+    end
+    row:SetHeight(rowHeight)
+    row:SetPoint("TOPLEFT", row.entry, "TOPLEFT", iconWidth, 0)
+    row:SetPoint("TOPRIGHT", row.entry, "TOPRIGHT", -4, 0)
+    return 0
+end
 
 local function UpdateInteraction(frame)
     local enabled = not frame.config.noninteractive or (app.IsEditingWindows and app:IsEditingWindows()) or false
@@ -71,7 +111,7 @@ end
 
 local function Selector(parent, callback, compact)
     local button = Button(parent, "", 100, callback)
-    button.text = Label(button, "GameFontNormalMed1")
+    button.text = Label(button, SELECTOR_FONT)
     button.text:SetPoint("LEFT", compact and 0 or 25, compact and 0 or 3)
     button.text:SetPoint("RIGHT", 0, compact and 0 or 3)
     button.text:SetJustifyH(compact and "CENTER" or "LEFT")
@@ -273,7 +313,7 @@ function app:ShowStatisticMenu(frame, favoriteSlot, owner)
 end
 
 function app:UpdateFavorites(frame)
-    local rowHeight = self:GetWindowSetting(frame.config, "rowHeight")
+    local rowHeight = self:GetWindowRowHeight(frame.config)
     local spacing = self:GetWindowSetting(frame.config, "rowSpacing")
     local count = self.db.profile.maxVisibleFavorites + 1
     for _, button in ipairs(frame.favorites.buttons) do
@@ -288,9 +328,6 @@ function app:UpdateFavorites(frame)
             row.entry:EnableMouse(false)
             row:EnableMouse(false)
             row.value:Hide()
-            row.name:ClearAllPoints()
-            row.name:SetPoint("LEFT", 3, 0)
-            row.name:SetPoint("RIGHT", -3, 0)
             row:SetMinMaxValues(0, 1)
             row:SetValue(1)
             button = Button(row.entry, "", 1, function(owner, mouseButton)
@@ -330,13 +367,15 @@ function app:UpdateFavorites(frame)
         row.icon:SetSize(rowHeight, rowHeight)
         row.icon:Show()
         row.entry:SetHeight(rowHeight)
-        row:SetHeight(rowHeight)
-        row:SetPoint("TOPLEFT", rowHeight, 0)
         row.entry:ClearAllPoints()
         row.entry:SetPoint("TOPLEFT", 0, -(slot - 1 - (frame.favoriteOffset or 0)) * (rowHeight + spacing))
         row.entry:SetPoint("RIGHT", 0, 0)
         row.entry:SetShown(slot > (frame.favoriteOffset or 0))
-        self:StyleWindowLabel(row.name, frame.config)
+        local labelY = LayoutBar(row, frame.config, true)
+        row.name:ClearAllPoints()
+        row.name:SetPoint("LEFT", 3, labelY)
+        row.name:SetPoint("RIGHT", -3, labelY)
+        self:StyleWindowLabel(row.name, frame.config, true)
         row.name:SetText(isSelector and L["Select type"] or key and self:GetStatistic(key).label or L["+ Set favorite"])
         local color = self:GetWindowSetting(frame.config, "barColor")
         row:SetStatusBarColor(color[1], color[2], color[3], key and color[4] or 0.25)
@@ -491,6 +530,34 @@ local function PublicClassFilename(value)
     end
 end
 
+-- ClassIconsTWW.blp uses 64px cells on a 512px sheet, with 2px padding per side.
+local CLASS_ICON_CELLS = {
+    WARRIOR = { 0, 0 },
+    MAGE = { 1, 0 },
+    ROGUE = { 2, 0 },
+    DRUID = { 3, 0 },
+    EVOKER = { 4, 0 },
+    HUNTER = { 0, 1 },
+    SHAMAN = { 1, 1 },
+    PRIEST = { 2, 1 },
+    WARLOCK = { 3, 1 },
+    PALADIN = { 0, 2 },
+    DEATHKNIGHT = { 1, 2 },
+    MONK = { 2, 2 },
+    DEMONHUNTER = { 3, 2 },
+}
+
+local function SetClassIcon(icon, config, classFilename)
+    local cell = CLASS_ICON_CELLS[classFilename]
+    if not cell or app:GetWindowSetting(config, "barStyle") == "simple" then
+        return false
+    end
+    local x, y = cell[1] * 64, cell[2] * 64
+    icon:SetTexture(BAR_TEXTURES .. "ClassIconsTWW.blp")
+    icon:SetTexCoord((x + 2) / 512, (x + 62) / 512, (y + 2) / 512, (y + 62) / 512)
+    return true
+end
+
 local function Percentage(amount, total)
     if IsPublic(amount) and IsPublic(total) and type(amount) == "number" and type(total) == "number" and total > 0 then
         return math.floor(amount / total * 100 + 0.5)
@@ -519,6 +586,8 @@ end
 -- Fixed columns use public layout settings, never the width of restricted combat text.
 local percentageMeasure
 local function SetRowValues(row, config, amount, rate, percentage, enemyPercentage, showRate, rateFirst, showEnemy)
+    local labelY = LayoutBar(row, config, app:GetWindowSetting(config, "showIcons"))
+    app:StyleWindowLabel(row.name, config, true)
     local labels = { row.enemyPercentageValue, row.value, row.secondaryValue, row.percentageValue }
     local fontSize = app:GetWindowSetting(config, "fontSize")
     local gap = math.max(3, fontSize * 0.35)
@@ -527,7 +596,7 @@ local function SetRowValues(row, config, amount, rate, percentage, enemyPercenta
         percentageMeasure:Hide()
         percentageMeasure:SetText("100%")
     end
-    app:StyleWindowLabel(percentageMeasure, config)
+    app:StyleWindowLabel(percentageMeasure, config, true)
     local percentageWidth = math.ceil(percentageMeasure:GetStringWidth()) + 4
     local widths = { percentageWidth, fontSize * 3, fontSize * 3, percentageWidth }
     local numbers = app:GetWindowSetting(config, "numbers")
@@ -548,25 +617,25 @@ local function SetRowValues(row, config, amount, rate, percentage, enemyPercenta
         end
     end
     local available = app:GetWindowSetting(config, "width")
-        - (app:GetWindowSetting(config, "showIcons") and app:GetWindowSetting(config, "rowHeight") or 0)
+        - (app:GetWindowSetting(config, "showIcons") and app:GetWindowRowHeight(config) or 0)
         - 30
     local factor = math.min(1, math.max(1, available * 0.7 - reserved - gap * (count - 1)) / total)
     local offset = 3
     for index = 4, 1, -1 do
         local label = labels[index]
-        app:StyleWindowLabel(label, config)
+        app:StyleWindowLabel(label, config, true)
         label:SetJustifyH("RIGHT")
         label:ClearAllPoints()
         local width = widths[index] * ((index == 1 or index == 4) and 1 or factor)
         label:SetWidth(width)
         label:SetShown(shown[index] and true or false)
         if shown[index] then
-            label:SetPoint("RIGHT", row, "RIGHT", -offset, 0)
+            label:SetPoint("RIGHT", row, "RIGHT", -offset, labelY)
             offset = offset + width + gap
         end
     end
     row.name:ClearAllPoints()
-    row.name:SetPoint("LEFT", 2, 0)
+    row.name:SetPoint("LEFT", 2, labelY)
     row.name:SetPoint("RIGHT", showEnemy and row.enemyPercentageValue or row.value, "LEFT", -gap, 0)
     local primary, secondary = amount, rate
     if rateFirst then
@@ -612,7 +681,7 @@ local function CreateDetailTooltip()
 end
 
 local function UpdateDetailRow(bar, spell, index, config, details, source, targetDetails, inCombat, showEnemy)
-    local rowHeight = app:GetWindowSetting(config, "rowHeight")
+    local rowHeight = app:GetWindowRowHeight(config)
     local spacing = app:GetWindowSetting(config, "rowSpacing")
     local statistic = app:GetStatistic(config.statistic)
     local showRate = not details.deathEvents and statistic.key ~= "Interrupts" and statistic.key ~= "Dispels"
@@ -620,17 +689,13 @@ local function UpdateDetailRow(bar, spell, index, config, details, source, targe
     bar.entry:ClearAllPoints()
     bar.entry:SetPoint("TOPLEFT", 0, -(index - 1) * (rowHeight + spacing))
     bar.entry:SetPoint("RIGHT", 0, 0)
-    bar:SetHeight(rowHeight)
-    bar:SetPoint("TOPLEFT", app:GetWindowSetting(config, "showIcons") and rowHeight or 0, 0)
     bar.icon:SetShown(app:GetWindowSetting(config, "showIcons"))
     bar.icon:SetSize(rowHeight, rowHeight)
-    app:StyleWindowLabel(bar.name, config)
-    app:StyleWindowLabel(bar.value, config)
     local spellID = spell.spellID
     if IsPublic(spellID) and spellID == nil then
         spellID = spell.spellId
     end
-    if not IsPublic(spellID) or type(spellID) ~= "number" then
+    if IsPublic(spellID) and type(spellID) ~= "number" then
         spellID = nil
     end
     local event = details.deathEvents and spell.event
@@ -641,7 +706,13 @@ local function UpdateDetailRow(bar, spell, index, config, details, source, targe
     end
     local name = spell.spellName
     if IsPublic(name) and (name == nil or name == "") then
-        name = (spellID and C_Spell.GetSpellName(spellID)) or UNKNOWN
+        -- Both spell lookups accept secret identifiers in tainted addon code.
+        if not IsPublic(spellID) or spellID ~= nil then
+            name = C_Spell.GetSpellName(spellID)
+        end
+        if IsPublic(name) and (name == nil or name == "") then
+            name = UNKNOWN
+        end
         if melee then
             name = L["Melee"]
         elseif IsPublic(event) and event == "ENVIRONMENTAL_DAMAGE" then
@@ -675,7 +746,11 @@ local function UpdateDetailRow(bar, spell, index, config, details, source, targe
     elseif detailClass then
         bar.icon:SetAtlas(GetClassAtlas(detailClass))
     else
-        bar.icon:SetTexture(spellID and C_Spell.GetSpellTexture(spellID) or nil)
+        local texture
+        if not IsPublic(spellID) or spellID ~= nil then
+            texture = C_Spell.GetSpellTexture(spellID)
+        end
+        bar.icon:SetTexture(texture)
         bar.icon:SetTexCoord(0.1, 0.9, 0.1, 0.9)
     end
     local amount = spell.totalAmount
@@ -778,7 +853,7 @@ local function ShowRowTooltip(row, frame)
     end
     app.detailTooltip = tooltip
     local config = frame.config
-    local rowHeight = app:GetWindowSetting(config, "rowHeight")
+    local rowHeight = app:GetWindowRowHeight(config)
     local spacing = app:GetWindowSetting(config, "rowSpacing")
     local scale = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
     local capacity =
@@ -833,8 +908,9 @@ local function ShowRowTooltip(row, frame)
 end
 
 CreateRow = function(frame, index)
+    local rowHeight = app:GetWindowRowHeight(frame.config)
     local entry = CreateFrame("Frame", nil, frame.body)
-    entry:SetHeight(app:GetWindowSetting(frame.config, "rowHeight"))
+    entry:SetHeight(rowHeight)
     entry:SetPoint("TOPLEFT", 0, 0)
     entry:SetPoint("RIGHT", 0, 0)
     entry:SetClipsChildren(true)
@@ -899,18 +975,18 @@ CreateRow = function(frame, index)
         HideRowTooltip(row)
         row.source = nil
     end)
-    row:SetHeight(app:GetWindowSetting(frame.config, "rowHeight"))
-    row:SetPoint("TOPLEFT", app:GetWindowSetting(frame.config, "rowHeight"), 0)
-    row:SetPoint("RIGHT", -4, 0)
-    local fill = row:CreateTexture(nil, "ARTWORK")
-    fill:SetTexture("Interface\\AddOns\\SeamlessDamageMeter\\Textures\\ShadedBar.tga")
-    row:SetStatusBarTexture(fill)
-    local background = row:CreateTexture(nil, "BACKGROUND")
-    background:SetAllPoints(row)
-    background:SetColorTexture(0, 0, 0, 0.35)
+    row.fill = row:CreateTexture(nil, "ARTWORK")
+    row.background = row:CreateTexture(nil, "BACKGROUND")
+    row.border = row:CreateTexture(nil, "ARTWORK", nil, 1)
+    row.border:SetTexture(CASTING_BAR_ART)
+    row.border:SetTexCoord(0.412109375, 0.828125, 0.001953125, 0.060546875)
+    row.border:SetPoint("TOPLEFT", row, "TOPLEFT", -2, 2)
+    row.border:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 2, -2)
+    LayoutBar(row, frame.config, app:GetWindowSetting(frame.config, "showIcons"))
+    row:SetStatusBarTexture(row.fill)
     row.icon = row:CreateTexture(nil, "ARTWORK")
-    row.icon:SetSize(app:GetWindowSetting(frame.config, "rowHeight"), app:GetWindowSetting(frame.config, "rowHeight"))
-    row.icon:SetPoint("RIGHT", row, "LEFT", 0, 0)
+    row.icon:SetSize(rowHeight, rowHeight)
+    row.icon:SetPoint("LEFT", entry, "LEFT", 0, 0)
     row.icon:SetTexCoord(0, 1, 0, 1)
     row.name = Label(row, "NumberFontNormal")
     row.name:SetPoint("LEFT", 2, 0)
@@ -938,27 +1014,25 @@ local function UpdateRow(row, source, sourceIndex, session, statistic, config)
     row.entry:EnableMouse(interactive)
     row.entry:EnableMouseWheel(interactive)
     row.source, row.preview = source, session.isPreview
-    local rowHeight = app:GetWindowSetting(config, "rowHeight")
+    local rowHeight = app:GetWindowRowHeight(config)
     row.entry:SetHeight(rowHeight)
-    row:SetHeight(rowHeight)
-    row:SetPoint("TOPLEFT", app:GetWindowSetting(config, "showIcons") and rowHeight or 0, 0)
     row.icon:SetShown(app:GetWindowSetting(config, "showIcons"))
     row.icon:SetSize(rowHeight, rowHeight)
-    app:StyleWindowLabel(row.name, config)
-    app:StyleWindowLabel(row.value, config)
     row.name:SetFormattedText(L["%d. %s"], sourceIndex, source.name)
     local threat = statistic.key == "Threat"
     local pet = threat and source.isPet
     local classFilename = PublicClassFilename(source.classFilename)
     if pet then
         row.icon:SetTexture(nil)
-    elseif not IsPublic(source.specIconID) or (source.specIconID and source.specIconID ~= 0) then
-        row.icon:SetTexture(source.specIconID)
-        row.icon:SetTexCoord(0.1, 0.9, 0.1, 0.9)
-    elseif classFilename then
-        row.icon:SetAtlas(GetClassAtlas(classFilename))
-    else
-        row.icon:SetTexture(nil)
+    elseif not SetClassIcon(row.icon, config, classFilename) then
+        if not IsPublic(source.specIconID) or (source.specIconID and source.specIconID ~= 0) then
+            row.icon:SetTexture(source.specIconID)
+            row.icon:SetTexCoord(0.1, 0.9, 0.1, 0.9)
+        elseif classFilename then
+            row.icon:SetAtlas(GetClassAtlas(classFilename))
+        else
+            row.icon:SetTexture(nil)
+        end
     end
     local showRate = not threat
         and statistic.key ~= "Interrupts"
@@ -1055,7 +1129,8 @@ function app:RefreshWindow(frame, session, message)
     then
         frame.detail, detail, frame.offset = nil, nil, 0
     end
-    frame.statistic.text:SetText(frame.favorites:IsShown() and L["Favorites"] or statistic.label)
+    local title = frame.favorites:IsShown() and L["Favorites"] or statistic.label
+    frame.statistic.text:SetText(title)
     if detail and not frame.favorites:IsShown() then
         frame.statistic.text:SetFormattedText(L["Back: %s"], detail.source.name)
     end
@@ -1095,7 +1170,13 @@ function app:RefreshWindow(frame, session, message)
     local availableWidth = math.max(0, frame:GetWidth() - 28 - frame.session:GetWidth() - 62)
     local labelWidth = availableWidth
     if statistic.key ~= "Threat" and not detail then
-        labelWidth = math.min(frame.statistic.text:GetStringWidth(), availableWidth)
+        -- The displayed label can still return a secret width after showing a restricted name.
+        if not statisticMeasure then
+            statisticMeasure = Label(UIParent, SELECTOR_FONT)
+            statisticMeasure:Hide()
+        end
+        statisticMeasure:SetText(title)
+        labelWidth = math.min(statisticMeasure:GetStringWidth(), availableWidth)
     end
     frame.statistic.text:SetWidth(labelWidth)
     frame.statistic:SetWidth(detail and (labelWidth + 25) or 25)
@@ -1127,7 +1208,7 @@ function app:RefreshWindow(frame, session, message)
             break
         end
     end
-    local rowHeight = self:GetWindowSetting(config, "rowHeight")
+    local rowHeight = self:GetWindowRowHeight(config)
     local rowSpacing = self:GetWindowSetting(config, "rowSpacing")
     local capacity = math.max(
         1,
@@ -1609,12 +1690,13 @@ function app:RebuildWindows()
     self:UpdateWindowOptions()
 end
 
-function app:StyleWindowLabel(label, config)
+function app:StyleWindowLabel(label, config, barLabel)
     local media = LibStub("LibSharedMedia-3.0")
     local font = self:GetWindowSetting(config, "font")
     local fontPath
     if font == "Default damage meter" then
-        fontPath = NumberFontNormal:GetFont()
+        local useCastBarFont = barLabel and self:GetWindowSetting(config, "barStyle") ~= "simple"
+        fontPath = (useCastBarFont and GameFontHighlight or NumberFontNormal):GetFont()
     else
         fontPath = media:Fetch("font", font)
     end

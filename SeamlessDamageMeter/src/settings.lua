@@ -7,11 +7,20 @@ local L = LibStub("AceLocale-3.0"):GetLocale("Seamless")
 -- value limits them.
 app.MAX_WINDOWS = 6
 
+function app:GetWindowRowHeight(config)
+    local height = self:GetWindowSetting(config, "rowHeight")
+    if self:GetWindowSetting(config, "barStyle") ~= "simple" then
+        -- The War Within reserves room above the framed fill for a line of text.
+        height = height + 10
+    end
+    return height
+end
+
 function app:GetWindowSetting(config, key)
     if key == "height" and self:GetWindowSetting(config, "fixedHeight") then
         local lines = self:GetWindowSetting(config, "visibleLines")
         local spacing = self:GetWindowSetting(config, "rowSpacing")
-        return 32 + 8 + lines * (self:GetWindowSetting(config, "rowHeight") + spacing) - spacing
+        return 32 + 8 + lines * (self:GetWindowRowHeight(config) + spacing) - spacing
     end
     if self.positionDefaults[key] ~= nil then
         return config.position[key]

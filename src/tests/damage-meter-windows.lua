@@ -269,6 +269,11 @@ C_CVar = {
     end,
 }
 local app = { db = { profile = { windows = {}, nextID = 1, initialized = false } } }
+GameFontHighlight = {
+    GetFont = function()
+        return "cast-bar-font"
+    end,
+}
 NumberFontNormal = {
     GetFont = function()
         return "native-meter-font", 14, "OUTLINE"
@@ -350,31 +355,37 @@ end
 assert(SeamlessDamageMeterWindow1 == frame and frame.windowID == 1)
 app.db.profile.skins.default.settings.showIcons = false
 app:RebuildWindows()
-assert(not frame.rows[1].icon:IsShown() and frame.rows[1].points.TOPLEFT[2] == 0)
+assert(not frame.rows[1].icon:IsShown() and frame.rows[1].points.BOTTOMLEFT[4] == 2)
 app.db.profile.skins.default.settings.showIcons = true
 app:RebuildWindows()
-assert(frame.rows[1].icon:IsShown() and frame.rows[1].points.TOPLEFT[2] == 24)
-assert(frame.rows[1]:GetHeight() == 24 and frame.rows[1].entry:GetHeight() == 24)
-assert(frame.rows[1].icon:GetWidth() == 24 and frame.rows[1].icon:GetHeight() == 24)
+assert(frame.rows[1].icon:IsShown() and frame.rows[1].points.BOTTOMLEFT[4] == 32)
+assert(frame.rows[1]:GetHeight() == 14 and frame.rows[1].entry:GetHeight() == 30)
+assert(frame.rows[1].icon:GetWidth() == 30 and frame.rows[1].icon:GetHeight() == 30)
 assert(frame:IsShown() and frame.scrollbar:IsShown())
 assert(frame.rows[1].name.args[2] == secret)
+session.combatSources[1].classFilename = secret
 session.combatSources[1].specIconID = secret
 app:RefreshWindows()
 assert(frame.rows[1].icon.texture == secret, "Restricted specialization icons go directly to textures")
+session.combatSources[1].classFilename = "MAGE"
 session.combatSources[1].specIconID = 0
 app:RefreshWindows()
-assert(frame.rows[1].icon.atlas == "MAGE", "Public zero specialization icons fall back to class icons")
+assert(frame.rows[1].icon.texture:match("ClassIconsTWW%.blp$"), "The War Within uses round class icons")
 assert(frame.rows[1].value.args[1] == secret)
 assert(frame.rows[1].secondaryValue.args[1] == secret, "Restricted rates must go directly to their column")
-assert(frame.rows[1].points.TOPLEFT[2] == 24, "Bar must start immediately after its icon inside the list inset")
+assert(frame.rows[1].points.BOTTOMLEFT[4] == 32, "Bar must start immediately after its icon inside the list inset")
 assert(frame.localRow:IsShown(), "Offscreen local player must stay visible")
 -- Hover details use the selected source/session and accept restricted values unchanged.
 C_Spell = {
-    GetSpellName = function()
-        return "Fireball"
+    GetSpellName = function(id)
+        if id ~= secret then
+            return "Fireball"
+        end
     end,
     GetSpellTexture = function(id)
-        return 1000 + id
+        if id ~= secret then
+            return 1000 + id
+        end
     end,
 }
 local sourceReads, detailGUID, detailCreature = 0
@@ -420,7 +431,16 @@ assert(
     not frame.statistic.arrow:IsShown() and not frame.statistic.mouseEnabled,
     "Nested view respects the hidden type selector setting"
 )
+-- The visible header may keep returning a restricted measurement even after the title is replaced.
+frame.statistic.text.GetStringWidth = function()
+    return secret
+end
 frame:GetScript("OnMouseUp")(frame, "RightButton")
+frame.statistic.text.GetStringWidth = nil
+assert(
+    frame.statistic.text:GetWidth() == categoryWidth,
+    "Returning from a restricted name restores the public title width"
+)
 assert(
     not frame.detail and not frame.statistic.arrow:IsShown(),
     "Right-click returns from nested view while the type selector stays hidden"
@@ -445,7 +465,7 @@ assert(detailBar.percentageValue.text == "", "Restricted percentage inputs stay 
 assert(detailBar.maximum == secret and detailBar.statusValue == secret, "Restricted bar scales go to widget setters")
 assert(detailBar.fill.texture == frame.rows[1].fill.texture, "Detail and main bars share the exact texture")
 assert(detailBar.icon.texture == 1001, "Spell icons come from C_Spell")
-assert(detailBar:GetHeight() == frame.rows[1]:GetHeight() and detailBar.icon:GetWidth() == 24)
+assert(detailBar:GetHeight() == frame.rows[1]:GetHeight() and detailBar.icon:GetWidth() == 30)
 assert(detailBar.color[1] == RAID_CLASS_COLORS.MAGE.r)
 assert(
     detailBar.color[2] == RAID_CLASS_COLORS.MAGE.g
@@ -483,6 +503,48 @@ frame.rows[1].entry.scripts.OnEnter()
 detailBar = tooltip.rows[1]
 assert(detailBar.percentageValue.args[1] == 25, "Public spell shares occupy a separate percentage column")
 assert(app.detailTooltip == tooltip and tooltip.rows[1] == detailBar, "The panel and its bars are pooled")
+local getSpellName, getSpellTexture = C_Spell.GetSpellName, C_Spell.GetSpellTexture
+C_Spell.GetSpellName = function(id)
+    assert(id == secret, "The spell API receives the restricted ID")
+    return secret
+end
+C_Spell.GetSpellTexture = function(id)
+    assert(id == secret, "The icon API receives the restricted ID")
+    return secret
+end
+details.combatSpells[1].spellID = secret
+app:RefreshWindows()
+assert(detailBar.name.text == secret and detailBar.icon.texture == secret, "Hover displays restricted spell lookups")
+frame.rows[1].entry.scripts.OnMouseUp(nil, "LeftButton")
+assert(frame.rows[1].name.text == secret and frame.rows[1].icon.texture == secret, "Drill-down uses the same lookups")
+details.combatSpells[1].spellID = 1
+C_Spell.GetSpellName, C_Spell.GetSpellTexture = getSpellName, getSpellTexture
+frame:GetScript("OnMouseUp")(frame, "RightButton")
+frame.rows[1].entry.scripts.OnEnter()
+
+local sourceBar = frame.rows[1]
+for _, bar in ipairs({ sourceBar, detailBar }) do
+    assert(bar.fill.texture:match("casting_bar_fill%.tga$") and bar.border:IsShown())
+    assert(bar.name.points.LEFT[3] > bar:GetHeight() / 2, "The War Within places labels above the fill")
+    assert(bar.border.points.TOPLEFT[4] == -2 and bar.border.points.BOTTOMRIGHT[4] == 2)
+    assert(
+        bar.name.font[1] == "cast-bar-font" and bar.name.font[2] == 12,
+        "The War Within uses the reference font by default"
+    )
+end
+local skinSettings = app.db.profile.skins.default.settings
+skinSettings.barStyle = "simple"
+app:RefreshWindows()
+for _, bar in ipairs({ sourceBar, detailBar }) do
+    assert(bar.fill.texture:match("ShadedBar%.tga$") and not bar.border:IsShown())
+    assert(bar.name.points.LEFT[3] == 0, "Simple centers labels over the fill")
+    assert(bar:GetHeight() == 20 and bar.name.font[1] == "native-meter-font", "Simple retains its height and font")
+end
+assert(sourceBar.icon.atlas == "MAGE", "Simple restores the native class icon")
+skinSettings.barStyle = "theWarWithin"
+app:RefreshWindows()
+assert(detailBar.fill.texture:match("casting_bar_fill%.tga$") and detailBar.border:IsShown())
+
 details.combatSpells[1].combatSpellDetails = { specIconID = 777, unitClassFilename = "MAGE", unitName = secret }
 app:RefreshWindows()
 assert(detailBar.icon.texture == 777, "API specialization icon takes precedence")
@@ -502,7 +564,7 @@ app.db.profile.skins.default.settings.rowHeight, app.db.profile.skins.default.se
 app.db.profile.skins.default.settings.classColors = false
 app:RefreshWindows()
 assert(
-    detailBar:GetHeight() == 30 and detailBar.icon:GetWidth() == 30,
+    detailBar:GetHeight() == 24 and detailBar.entry:GetHeight() == 40 and detailBar.icon:GetWidth() == 40,
     "Detail rows inherit owner appearance overrides"
 )
 assert(detailBar.color[1] == app:GetWindowSetting(frame.config, "barColor")[1])
@@ -1006,8 +1068,10 @@ app:RebuildWindows()
 assert(frame:GetHeight() == 32 and app:GetWindowSetting(frame.config, "height") == fullHeight)
 frame.collapse.scripts.OnClick()
 assert(frame:GetHeight() == fullHeight, "Expanding must not overwrite saved height with resize minimum")
+frame.scrollbar:SetValue(8)
+assert(frame.offset == 8 and not frame.localRow:IsShown(), "The pinned row hides when the player scrolls into view")
 frame.scrollbar:SetValue(7)
-assert(frame.offset == 7 and not frame.localRow:IsShown())
+assert(frame.offset == 7 and frame.localRow:IsShown(), "The pinned row returns when the player scrolls out of view")
 session.combatSources[8].totalAmount = 12345
 session.combatSources[8].amountPerSecond = 2.8
 app:RefreshWindows()
@@ -1432,7 +1496,7 @@ app:RebuildWindows()
 assert(setting("Frame width").get() == 615 and registered == app.MAX_WINDOWS)
 callbacks.layout("Modern")
 assert(setting("Frame width").default == app.windowDefaults.width)
-assert(setting("Bar height").default == 24, "Defaults must not capture customized skin values")
+assert(setting("Bar height").default == 20, "Defaults must not capture customized skin values")
 meter.config.anchorTo = nil
 moves[meter](meter, "Modern", "TOPLEFT", 80, -90)
 assert(meter.config.position.point == "TOPLEFT" and meter.config.position.x == 80)

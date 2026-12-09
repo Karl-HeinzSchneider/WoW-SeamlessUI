@@ -1107,6 +1107,20 @@ assert(
     "The rate moves to the right edge when shares are unavailable"
 )
 assert(frame.rows[1].value.textScale == 1 and frame.rows[1].secondaryValue.textScale == 1)
+
+local wideTotal, wideRate = frame.rows[1].value:GetWidth(), frame.rows[1].secondaryValue:GetWidth()
+local amounts = {}
+for index, source in ipairs(session.combatSources) do
+    amounts[index] = { source.totalAmount, source.amountPerSecond }
+    source.totalAmount, source.amountPerSecond = index * 100, 25.3
+end
+app:RefreshWindows()
+assert(frame.rows[1].value:GetWidth() < wideTotal and frame.rows[1].secondaryValue:GetWidth() < wideRate)
+assert(frame.rows[1].value:GetWidth() == frame.rows[2].value:GetWidth(), "Short values keep their shared alignment")
+for index, source in ipairs(session.combatSources) do
+    source.totalAmount, source.amountPerSecond = unpack(amounts[index])
+end
+app:RefreshWindows()
 for _, sample in ipairs({
     { 999, "999" },
     { 1000, "1,000" },

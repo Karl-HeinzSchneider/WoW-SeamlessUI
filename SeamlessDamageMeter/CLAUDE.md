@@ -40,7 +40,7 @@ checks.
   `archive.lua`, validated on load, never secrets, frames, functions or API tables. They stay
   queryable without tracking or the API. Archive IDs are independent of client IDs; live
   selections must not revive after a reset or reload; duplicate updates replace snapshots.
-  History keeps 50 fights per character by default (1–1,000, pins count); the oldest goes first,
+  History keeps 50 fights per character by default (1â€“1,000, pins count); the oldest goes first,
   removed fights never return, and clearing the archive doesn't reset the client meter.
 - Blizzard's own meter compares secret values in its code, so addon code never runs inside it:
   no hooks, no calls to its methods or scripts, no writes to its state or to the
@@ -62,7 +62,7 @@ keep roster order. Run `lua src/tests/damage-meter-threat.lua`.
 ## Windows
 
 - `app.MAX_WINDOWS` (`settings.lua`) is the only limit on window slots: frames, Edit Mode
-  registration, options tabs and tests all follow it. Every profile has slots 1–`MAX_WINDOWS`; a
+  registration, options tabs and tests all follow it. Every profile has slots 1â€“`MAX_WINDOWS`; a
   fresh profile activates slot 1. `config.enabled` activates a slot, `config.hidden` hides it
   temporarily (`/sdm show` brings hidden windows back). All slot frames always exist (globals `SeamlessDamageMeterWindow<ID>`, an authorized exception for other
   addons; the ID is the fixed slot), keep their positions while inactive and can be anchor
@@ -79,11 +79,11 @@ keep roster order. Run `lua src/tests/damage-meter-threat.lua`.
   `app:RemoveSkin` deletes any skin but Default; windows using it fall back to Default.
   `config.modifyGlobalStyle` (default true) edits the shared skin; when false,
   `config.styleOverrides` take precedence (missing values inherit, false is valid).
-- Use owned Lua frames with client art/fonts, never native meter mixins. Column widths depend
-  only on public settings, never measured combat text. Reapply texture crops when pooling rows
+- Use owned Lua frames with client art/fonts, never native meter mixins. Column widths use public settings
+  and representative digit counts from public values. Never measure combat text. Reapply texture crops when pooling rows
   so zoom does not accumulate. Regenerate `Textures/ShadedBar.tga` with
   `python src/generate-meter-texture.py`.
-- `fixedHeight` (default on, `visibleLines` 7, 1–30 in quarter steps) sizes the window from its
+- `fixedHeight` (default on, `visibleLines` 7, 1â€“30 in quarter steps) sizes the window from its
   rows; `showResizeHandle`, `lockSize` and `lockPosition` ("Lock position outside Edit Mode") are
   per window with shared defaults. Collapse keeps the header and the saved expanded height.
 - Hover over a combat row: a pooled, headerless panel above the row (its width, at most 75% of

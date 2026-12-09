@@ -568,8 +568,18 @@ local function Percentage(amount, total)
     end
 end
 
-local TOTAL_COLUMN_SAMPLE = 888888
-local RATE_COLUMN_SAMPLE = 8888
+local TOTAL_COLUMN_DIGITS = 6
+local RATE_COLUMN_DIGITS = 4
+
+local function ColumnDigits(value, limit)
+    if not IsPublic(value) then
+        return limit
+    end
+    if type(value) == "number" then
+        return math.min(limit, #string.format("%.0f", value))
+    end
+    return 1
+end
 
 local function SetNumericText(label, value, rate, scale)
     if not IsPublic(value) then
@@ -583,7 +593,7 @@ local function SetNumericText(label, value, rate, scale)
         end
         -- Keep the columns aligned and size unusually large public numbers on their own.
         local digits = #rounded
-        local typicalDigits = rate and #tostring(RATE_COLUMN_SAMPLE) or #tostring(TOTAL_COLUMN_SAMPLE)
+        local typicalDigits = rate and RATE_COLUMN_DIGITS or TOTAL_COLUMN_DIGITS
         if digits > typicalDigits then
             local groupedLength = digits + math.floor((digits - 1) / 3)
             local typicalLength = typicalDigits + math.floor((typicalDigits - 1) / 3)
@@ -609,12 +619,14 @@ local function SetRowValues(row, config, amount, rate, percentage, enemyPercenta
         percentageMeasure:SetText("100%")
         totalMeasure = Label(UIParent)
         totalMeasure:Hide()
-        totalMeasure:SetText(BreakUpLargeNumbers(TOTAL_COLUMN_SAMPLE))
         rateMeasure = Label(UIParent)
         rateMeasure:Hide()
-        rateMeasure:SetText(BreakUpLargeNumbers(RATE_COLUMN_SAMPLE) .. ".8")
     end
     app:StyleWindowLabel(percentageMeasure, config, true)
+    local totalSample = tonumber(string.rep("8", columns.totalDigits or TOTAL_COLUMN_DIGITS))
+    local rateSample = tonumber(string.rep("8", columns.rateDigits or RATE_COLUMN_DIGITS))
+    totalMeasure:SetText(BreakUpLargeNumbers(totalSample))
+    rateMeasure:SetText(BreakUpLargeNumbers(rateSample) .. ".8")
     app:StyleWindowLabel(totalMeasure, config, true)
     app:StyleWindowLabel(rateMeasure, config, true)
     local percentageWidth = math.ceil(percentageMeasure:GetStringWidth()) + 4
@@ -1028,7 +1040,7 @@ CreateRow = function(frame, index)
     return row
 end
 
-local function UpdateRow(row, source, sourceIndex, session, statistic, config, showShare)
+local function UpdateRow(row, source, sourceIndex, session, statistic, config, columns)
     local interactive = not config.noninteractive or (app.IsEditingWindows and app:IsEditingWindows()) or false
     row.entry:EnableMouse(interactive)
     row.entry:EnableMouseWheel(interactive)
@@ -1053,23 +1065,11 @@ local function UpdateRow(row, source, sourceIndex, session, statistic, config, s
             row.icon:SetTexture(nil)
         end
     end
-    local showRate = not threat
-        and statistic.key ~= "Interrupts"
-        and statistic.key ~= "Dispels"
-        and statistic.key ~= "Deaths"
     local percentage = source.threatPercentage
     if not threat then
         percentage = Percentage(source.totalAmount, session.totalAmount)
     end
-    SetRowValues(
-        row,
-        config,
-        source.totalAmount,
-        source.amountPerSecond,
-        percentage,
-        nil,
-        { rate = showRate, rateFirst = statistic.rate, share = showShare }
-    )
+    SetRowValues(row, config, source.totalAmount, source.amountPerSecond, percentage, nil, columns)
     row:SetMinMaxValues(0, threat and 100 or session.maxAmount)
     if threat then
         row:SetValue(source.threatPercentage)
@@ -1219,18 +1219,31 @@ function app:RefreshWindow(frame, session, message)
         end
     end
     local localIndex
-    local showShare = statistic.key == "Threat"
+    local columns
     if not detail then
+        local threat = statistic.key == "Threat"
+        columns = {
+            rate = not threat
+                and statistic.key ~= "Interrupts"
+                and statistic.key ~= "Dispels"
+                and statistic.key ~= "Deaths",
+            rateFirst = statistic.rate,
+            share = threat,
+            totalDigits = 1,
+            rateDigits = 1,
+        }
         local hasTotal = session and HasShareTotal(session.totalAmount)
         for index, source in ipairs(sources) do
             if not localIndex and IsPublic(source.isLocalPlayer) and source.isLocalPlayer then
                 localIndex = index
             end
             if hasTotal and IsPublic(source.totalAmount) and type(source.totalAmount) == "number" then
-                showShare = true
+                columns.share = true
             end
-            if localIndex and (showShare or not hasTotal) then
-                break
+            columns.totalDigits = math.max(columns.totalDigits, ColumnDigits(source.totalAmount, TOTAL_COLUMN_DIGITS))
+            if columns.rate then
+                columns.rateDigits =
+                    math.max(columns.rateDigits, ColumnDigits(source.amountPerSecond, RATE_COLUMN_DIGITS))
             end
         end
     end
@@ -1294,7 +1307,7 @@ function app:RefreshWindow(frame, session, message)
                 false
             )
         else
-            UpdateRow(row, source, sourceIndex, session, statistic, config, showShare)
+            UpdateRow(row, source, sourceIndex, session, statistic, config, columns)
         end
     end
     if frame.localRow and not pinned then
@@ -1308,7 +1321,7 @@ function app:RefreshWindow(frame, session, message)
         entry:ClearAllPoints()
         entry:SetPoint("TOPLEFT", 0, -(slot - 1) * (rowHeight + rowSpacing))
         entry:SetPoint("RIGHT", 0, 0)
-        UpdateRow(row, sources[localIndex], localIndex, session, statistic, config, showShare)
+        UpdateRow(row, sources[localIndex], localIndex, session, statistic, config, columns)
     end
     frame.message:SetText(
         message or (config.statistic == "AvoidableDamageTaken" and DAMAGE_METER_AVOIDABLE_DAMAGE_NOT_ACTIVE) or ""

@@ -69,6 +69,9 @@ end
 function methods:GetStringWidth()
     return #(self.text or "") * 7
 end
+function methods:SetTextScale(scale)
+    self.textScale = scale
+end
 function methods:SetJustifyH(justification)
     self.justifyH = justification
 end
@@ -761,8 +764,11 @@ assert(tooltip.rows[5].name.text == "Bear" and tooltip.rows[6].name.text == "Wol
 assert(tooltip.rows[5].statusValue == 50 and tooltip.rows[6].statusValue == 50)
 assert(tooltip.rows[5].value.text == "50" and tooltip.rows[5].secondaryValue.text == "5")
 assert(tooltip.rows[5].percentageValue.args[1] == 50 and tooltip.rows[5].enemyPercentageValue.args[1] == 100)
-assert(tooltip.rows[1].name.points.RIGHT[2] == tooltip.rows[1].value)
-assert(tooltip.rows[5].name.points.RIGHT[2] == tooltip.rows[5].enemyPercentageValue)
+assert(
+    tooltip.rows[1].value:GetWidth() == tooltip.rows[5].value:GetWidth()
+        and tooltip.rows[1].value.points.RIGHT[4] == tooltip.rows[5].value.points.RIGHT[4],
+    "Spells and targets share numeric column widths and offsets"
+)
 assert(tooltip.rows[6].icon.texture == 777)
 local availableEnemyReads = enemyReads
 UnitAffectingCombat = function()
@@ -1100,8 +1106,23 @@ assert(
     frame.rows[1].secondaryValue.points.RIGHT[4] == -3,
     "The rate moves to the right edge when shares are unavailable"
 )
-assert(frame.rows[1].value:GetWidth() == 0 and frame.rows[1].secondaryValue:GetWidth() == 0)
+assert(frame.rows[1].value.textScale == 1 and frame.rows[1].secondaryValue.textScale == 1)
 
+local wideTotal, wideRate = frame.rows[1].value:GetWidth(), frame.rows[1].secondaryValue:GetWidth()
+local amounts = {}
+for index, source in ipairs(session.combatSources) do
+    amounts[index] = { source.totalAmount, source.amountPerSecond }
+    source.totalAmount, source.amountPerSecond = index * 100, 25.3
+end
+session.combatSources[1].totalAmount = secret
+session.combatSources[1].amountPerSecond = secret
+app:RefreshWindows()
+assert(frame.rows[1].value:GetWidth() < wideTotal and frame.rows[1].secondaryValue:GetWidth() < wideRate)
+assert(frame.rows[1].value:GetWidth() == frame.rows[2].value:GetWidth(), "Short values keep their shared alignment")
+for index, source in ipairs(session.combatSources) do
+    source.totalAmount, source.amountPerSecond = unpack(amounts[index])
+end
+app:RefreshWindows()
 for _, sample in ipairs({
     { 999, "999" },
     { 1000, "1,000" },
@@ -1114,17 +1135,32 @@ for _, sample in ipairs({
 end
 session.combatSources[8].amountPerSecond = 2.8
 app:RefreshWindows()
+assert(
+    frame.rows[1].value:GetWidth() == frame.rows[2].value:GetWidth()
+        and frame.rows[1].value.points.RIGHT[4] == frame.rows[2].value.points.RIGHT[4],
+    "Main meter columns align independently of public or restricted value text"
+)
 session.totalAmount = 24690
 app:RefreshWindows()
 assert(
     frame.rows[1].name.points.RIGHT[2] == frame.rows[1].value
-        and frame.rows[1].value.points.RIGHT[2] == frame.rows[1].secondaryValue
-        and frame.rows[1].secondaryValue.points.RIGHT[2] == frame.rows[1].percentageValue
-        and frame.rows[1].percentageValue.points.RIGHT[2] == frame.rows[1],
-    "Each value follows its neighbor's actual text width, leaving the rest of the line to the name"
+        and frame.rows[1].value.points.RIGHT[4] < frame.rows[1].secondaryValue.points.RIGHT[4]
+        and frame.rows[1].secondaryValue.points.RIGHT[4] < frame.rows[1].percentageValue.points.RIGHT[4],
+    "Name, amount, rate and percentage occupy non-overlapping columns"
 )
 assert(frame.rows[1].percentageValue.args[1] == 50)
-assert(not frame.rows[2].percentageValue:IsShown(), "A restricted row does not reserve a share slot")
+session.totalAmount = 12345
+local previousWidth = frame.config.overrides.width
+frame.config.overrides.width = 200
+app:RefreshWindows()
+assert(frame.rows[1].percentageValue.args[1] == 100)
+assert(frame.rows[1].percentageValue:GetWidth() >= 28, "100% keeps its full measured width in narrow windows")
+local narrowTotal = frame.rows[1].value
+assert(
+    narrowTotal:GetStringWidth() * narrowTotal.textScale <= narrowTotal:GetWidth(),
+    "Full totals fit the numeric column in a narrow window"
+)
+frame.config.overrides.width = previousWidth
 session.totalAmount = secret
 app:RefreshWindows()
 assert(not frame.rows[1].percentageValue:IsShown(), "Restricted totals release the share column")

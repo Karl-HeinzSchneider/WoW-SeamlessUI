@@ -568,61 +568,148 @@ local function Percentage(amount, total)
     end
 end
 
-local function SetNumericText(label, value, rate)
+local TOTAL_COLUMN_DIGITS = 6
+local RATE_COLUMN_DIGITS = 4
+
+local function ColumnDigits(value, limit)
+    if not IsPublic(value) then
+        return limit
+    end
+    if type(value) == "number" then
+        return math.min(limit, #string.format("%.0f", value))
+    end
+    return 1
+end
+
+local function UsesFraction(value)
+    return not IsPublic(value) or (type(value) == "number" and math.abs(value) < 100 and value % 1 ~= 0)
+end
+
+local function IncludeColumnValues(columns, source, total)
+    columns.totalDigits = math.max(columns.totalDigits, ColumnDigits(source.totalAmount, TOTAL_COLUMN_DIGITS))
+    if columns.rate then
+        columns.rateDigits = math.max(columns.rateDigits, ColumnDigits(source.amountPerSecond, RATE_COLUMN_DIGITS))
+        columns.rateDecimal = columns.rateDecimal or UsesFraction(source.amountPerSecond)
+    end
+    local share
+    if columns.threat then
+        share = source.threatPercentage
+    else
+        share = Percentage(source.totalAmount, total)
+    end
+    if not IsPublic(share) then
+        columns.shareDigits = math.max(columns.shareDigits, 3)
+    elseif share ~= nil then
+        columns.shareDigits = math.max(columns.shareDigits, #string.format("%d", share))
+    end
+end
+
+local function SetNumericText(label, value, rate, scale)
     if not IsPublic(value) then
         label:SetFormattedText(rate and "%.1f" or "%.0f", value)
     elseif type(value) == "number" then
-        if rate and math.abs(value) < 100 and value % 1 ~= 0 then
+        local rounded = string.format("%.0f", value)
+        if rate and UsesFraction(value) then
             label:SetFormattedText("%.1f", value)
         else
-            label:SetText(BreakUpLargeNumbers(tonumber(string.format("%.0f", value))))
+            label:SetText(BreakUpLargeNumbers(tonumber(rounded)))
+        end
+        -- Keep the columns aligned and size unusually large public numbers on their own.
+        local digits = #rounded
+        local typicalDigits = rate and RATE_COLUMN_DIGITS or TOTAL_COLUMN_DIGITS
+        if digits > typicalDigits then
+            local groupedLength = digits + math.floor((digits - 1) / 3)
+            local typicalLength = typicalDigits + math.floor((typicalDigits - 1) / 3)
+            scale = scale * typicalLength / groupedLength
         end
     else
         label:SetText("")
     end
+    label:SetTextScale(scale)
 end
 
+-- Measure fixed samples in the chosen font, never the combat text itself.
+local percentageMeasure, totalMeasure, rateMeasure
 local function SetRowValues(row, config, amount, rate, percentage, enemyPercentage, columns)
     local labelY = LayoutBar(row, config, app:GetWindowSetting(config, "showIcons"))
     app:StyleWindowLabel(row.name, config, true)
+    local labels = { row.enemyPercentageValue, row.value, row.secondaryValue, row.percentageValue }
+    local gap = 2
+    if not percentageMeasure then
+        percentageMeasure = Label(UIParent)
+        percentageMeasure:Hide()
+        totalMeasure = Label(UIParent)
+        totalMeasure:Hide()
+        rateMeasure = Label(UIParent)
+        rateMeasure:Hide()
+    end
+    percentageMeasure:SetText(string.rep("8", math.max(1, columns.shareDigits or 3)) .. "%")
+    app:StyleWindowLabel(percentageMeasure, config, true)
+    local totalSample = tonumber(string.rep("8", columns.totalDigits or TOTAL_COLUMN_DIGITS))
+    local rateSample = tonumber(string.rep("8", columns.rateDigits or RATE_COLUMN_DIGITS))
+    totalMeasure:SetText(BreakUpLargeNumbers(totalSample))
+    local rateSuffix = (columns.rateDecimal or columns.rateDigits == nil) and ".8" or ""
+    rateMeasure:SetText(BreakUpLargeNumbers(rateSample) .. rateSuffix)
+    app:StyleWindowLabel(totalMeasure, config, true)
+    app:StyleWindowLabel(rateMeasure, config, true)
+    local percentageWidth = math.ceil(percentageMeasure:GetStringWidth()) + 1
+    local totalWidth = math.ceil(totalMeasure:GetStringWidth()) + 1
+    local rateWidth = math.ceil(rateMeasure:GetStringWidth()) + 1
+    local rateFirst = columns.rateFirst
+    local widths = {
+        percentageWidth,
+        rateFirst and rateWidth or totalWidth,
+        rateFirst and totalWidth or rateWidth,
+        percentageWidth,
+    }
     local numbers = app:GetWindowSetting(config, "numbers")
     local complete = numbers ~= "minimal" and numbers ~= "compact"
-    local showShare = (not IsPublic(percentage) or percentage ~= nil)
-        and (complete or (numbers == "compact" and not columns.rate))
-    local labels = { row.percentageValue, row.secondaryValue, row.value, row.enemyPercentageValue }
-    local shown = {
-        showShare,
-        columns.rate and numbers ~= "minimal",
-        true,
-        columns.enemy and complete and enemyPercentage ~= nil,
-    }
-    -- Let the UI resolve each string's natural width. Lua never reads those widths.
-    local previous, edge, gap, y = row, "RIGHT", 3, labelY
-    for index, label in ipairs(labels) do
+    local showPercentage = columns.share and (complete or (numbers == "compact" and not columns.rate))
+    local showEnemy = columns.enemy and complete
+    local shown = { showEnemy, true, columns.rate and numbers ~= "minimal", showPercentage }
+    local fixedWidth = (showPercentage and percentageWidth + gap or 0) + (showEnemy and percentageWidth + gap or 0)
+    local numericWidth = widths[2] + (shown[3] and widths[3] or 0)
+    local available = app:GetWindowSetting(config, "width")
+        - (app:GetWindowSetting(config, "showIcons") and app:GetWindowRowHeight(config) or 0)
+        - 36
+    -- Give names at least a third of the usable line before reducing the numeric font.
+    local budget = available * 2 / 3 - fixedWidth - (shown[3] and gap or 0)
+    local factor = math.min(1, math.max(1, budget) / numericWidth)
+    local offset = 3
+    for index = 4, 1, -1 do
+        local label = labels[index]
         app:StyleWindowLabel(label, config, true)
+        label:SetJustifyH("RIGHT")
         label:ClearAllPoints()
-        label:SetWidth(0)
+        local width = widths[index] * ((index == 1 or index == 4) and 1 or factor)
+        label:SetWidth(width)
         label:SetShown(shown[index] and true or false)
         if shown[index] then
-            label:SetPoint("RIGHT", previous, edge, -gap, y)
-            previous, edge, gap, y = label, "LEFT", 5, 0
+            label:SetPoint("RIGHT", row, "RIGHT", -offset, labelY)
+            offset = offset + width + gap
         end
     end
     row.name:ClearAllPoints()
     row.name:SetPoint("LEFT", 2, labelY)
-    row.name:SetPoint("RIGHT", previous, "LEFT", -5, 0)
+    row.name:SetPoint(
+        "RIGHT",
+        showEnemy and enemyPercentage ~= nil and row.enemyPercentageValue or row.value,
+        "LEFT",
+        -math.max(4, gap),
+        0
+    )
     local primary, secondary = amount, rate
-    if columns.rateFirst then
+    if rateFirst then
         primary, secondary = rate, amount
     end
-    SetNumericText(row.value, primary, columns.rateFirst)
-    SetNumericText(row.secondaryValue, secondary, not columns.rateFirst)
-    if showShare then
+    SetNumericText(row.value, primary, rateFirst, factor)
+    SetNumericText(row.secondaryValue, secondary, not rateFirst, factor)
+    if not IsPublic(percentage) or percentage ~= nil then
         row.percentageValue:SetFormattedText("%d%%", percentage)
     else
         row.percentageValue:SetText("")
     end
-    if shown[4] then
+    if enemyPercentage ~= nil then
         row.enemyPercentageValue:SetFormattedText("%d%%", enemyPercentage)
     else
         row.enemyPercentageValue:SetText("")
@@ -740,6 +827,7 @@ local function UpdateDetailRow(bar, spell, index, config, details, source, targe
     SetRowValues(bar, config, amount, rate, percentage, enemyPercentage, {
         rate = showRate,
         rateFirst = statistic.rate,
+        share = HasShareTotal(details.totalAmount) or (targetDetails and HasShareTotal(targetDetails.totalAmount)),
         enemy = showEnemy,
     })
     -- The API provides the scale; restricted amounts go directly to the widgets.
@@ -1163,6 +1251,10 @@ function app:RefreshWindow(frame, session, message)
                 and statistic.key ~= "Dispels"
                 and statistic.key ~= "Deaths",
             rateFirst = statistic.rate,
+            threat = threat,
+            shareDigits = 0,
+            totalDigits = 1,
+            rateDigits = 1,
         }
         for index, source in ipairs(sources) do
             if IsPublic(source.isLocalPlayer) and source.isLocalPlayer then
@@ -1207,6 +1299,15 @@ function app:RefreshWindow(frame, session, message)
         frame.message:Hide()
         self:UpdateFavorites(frame)
         return
+    end
+    if columns and (visibleCount > 0 or pinned) then
+        for index = 1, visibleCount do
+            IncludeColumnValues(columns, sources[frame.offset + index], session.totalAmount)
+        end
+        if pinned then
+            IncludeColumnValues(columns, sources[localIndex], session.totalAmount)
+        end
+        columns.share = columns.shareDigits > 0
     end
     -- Preserve the client's ordering. Never compare, sort or calculate with secret combat values.
     for index = 1, visibleCount do

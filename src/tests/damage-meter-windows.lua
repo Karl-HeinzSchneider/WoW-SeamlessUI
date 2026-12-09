@@ -69,6 +69,9 @@ end
 function methods:GetStringWidth()
     return #(self.text or "") * 7
 end
+function methods:SetTextScale(scale)
+    self.textScale = scale
+end
 function methods:SetJustifyH(justification)
     self.justifyH = justification
 end
@@ -226,9 +229,10 @@ local function RejectSecretKey(_, key)
 end
 setmetatable(RAID_CLASS_COLORS, { __index = RejectSecretKey })
 setmetatable(FACTION_BAR_COLORS, { __index = RejectSecretKey })
-function AbbreviateLargeNumbers(value)
+function BreakUpLargeNumbers(value)
     assert(value ~= secret, "Secret amounts must go directly to a widget")
-    return tostring(value)
+    local digits = string.format("%.0f", value):reverse():gsub("(%d%d%d)", "%1,"):reverse()
+    return (digits:gsub("^,", ""))
 end
 
 local session = { combatSources = {}, maxAmount = secret, durationSeconds = 10 }
@@ -375,6 +379,27 @@ assert(frame.rows[1].value.args[1] == secret)
 assert(frame.rows[1].secondaryValue.args[1] == secret, "Restricted rates must go directly to their column")
 assert(frame.rows[1].points.BOTTOMLEFT[4] == 32, "Bar must start immediately after its icon inside the list inset")
 assert(frame.localRow:IsShown(), "Offscreen local player must stay visible")
+local function AssertPinnedSlot(rowIndex)
+    local step = app:GetWindowRowHeight(frame.config) + app:GetWindowSetting(frame.config, "rowSpacing")
+    assert(frame.localRow.entry.points.TOPLEFT[3] == -(rowIndex - 1) * step)
+    for _, row in ipairs(frame.rows) do
+        assert(
+            not row:IsShown() or row.entry.points.TOPLEFT[3] ~= frame.localRow.entry.points.TOPLEFT[3],
+            "A pinned row must have its own slot"
+        )
+    end
+end
+AssertPinnedSlot(4)
+session.combatSources[12].isLocalPlayer = false
+session.combatSources[1].isLocalPlayer = true
+frame.scrollbar:SetValue(1)
+AssertPinnedSlot(1)
+assert(frame.rows[1].entry.points.TOPLEFT[3] < 0, "Scrolled rows must start below the top pin")
+frame.scrollbar:SetValue(0)
+assert(not frame.localRow:IsShown(), "The player must only appear once when in view")
+session.combatSources[1].isLocalPlayer = false
+session.combatSources[12].isLocalPlayer = true
+app:RefreshWindows()
 -- Hover details use the selected source/session and accept restricted values unchanged.
 C_Spell = {
     GetSpellName = function(id)
@@ -1075,17 +1100,38 @@ assert(frame.offset == 7 and frame.localRow:IsShown(), "The pinned row returns w
 session.combatSources[8].totalAmount = 12345
 session.combatSources[8].amountPerSecond = 2.8
 app:RefreshWindows()
-assert(frame.rows[1].value.text == "12.3k" and frame.rows[1].secondaryValue.text == "3")
-assert(frame.rows[1].value:GetWidth() <= 45 and frame.rows[1].secondaryValue:GetWidth() <= 45)
+assert(frame.rows[1].value.text == "12,345" and frame.rows[1].secondaryValue.args[1] == 2.8)
+assert(not frame.rows[1].percentageValue:IsShown(), "Unavailable shares must leave room for names")
+assert(
+    frame.rows[1].secondaryValue.points.RIGHT[4] == -3,
+    "The rate moves to the right edge when shares are unavailable"
+)
+assert(frame.rows[1].value.textScale == 1 and frame.rows[1].secondaryValue.textScale == 1)
+
+local wideTotal, wideRate = frame.rows[1].value:GetWidth(), frame.rows[1].secondaryValue:GetWidth()
+local amounts = {}
+for index, source in ipairs(session.combatSources) do
+    amounts[index] = { source.totalAmount, source.amountPerSecond }
+    source.totalAmount, source.amountPerSecond = index * 100, 25.3
+end
+session.combatSources[1].totalAmount = secret
+session.combatSources[1].amountPerSecond = secret
+app:RefreshWindows()
+assert(frame.rows[1].value:GetWidth() < wideTotal and frame.rows[1].secondaryValue:GetWidth() < wideRate)
+assert(frame.rows[1].value:GetWidth() == frame.rows[2].value:GetWidth(), "Short values keep their shared alignment")
+for index, source in ipairs(session.combatSources) do
+    source.totalAmount, source.amountPerSecond = unpack(amounts[index])
+end
+app:RefreshWindows()
 for _, sample in ipairs({
     { 999, "999" },
-    { 1000, "1.0k" },
-    { 1100, "1.1k" },
-    { 1000000, "1.0m" },
+    { 1000, "1,000" },
+    { 16236, "16,236" },
+    { 1000000, "1,000,000" },
 }) do
     session.combatSources[8].amountPerSecond = sample[1]
     app:RefreshWindows()
-    assert(frame.rows[1].secondaryValue.text == sample[2], "Rates use compact units from one thousand")
+    assert(frame.rows[1].secondaryValue.text == sample[2], "Rates show the full grouped number")
 end
 session.combatSources[8].amountPerSecond = 2.8
 app:RefreshWindows()
@@ -1094,31 +1140,37 @@ assert(
         and frame.rows[1].value.points.RIGHT[4] == frame.rows[2].value.points.RIGHT[4],
     "Main meter columns align independently of public or restricted value text"
 )
+session.totalAmount = 24690
+app:RefreshWindows()
 assert(
     frame.rows[1].name.points.RIGHT[2] == frame.rows[1].value
         and frame.rows[1].value.points.RIGHT[4] < frame.rows[1].secondaryValue.points.RIGHT[4]
         and frame.rows[1].secondaryValue.points.RIGHT[4] < frame.rows[1].percentageValue.points.RIGHT[4],
     "Name, amount, rate and percentage occupy non-overlapping columns"
 )
-session.totalAmount = 24690
-app:RefreshWindows()
 assert(frame.rows[1].percentageValue.args[1] == 50)
 session.totalAmount = 12345
 local previousWidth = frame.config.overrides.width
 frame.config.overrides.width = 200
 app:RefreshWindows()
 assert(frame.rows[1].percentageValue.args[1] == 100)
-assert(frame.rows[1].percentageValue:GetWidth() >= 32, "100% keeps its full measured width in narrow windows")
+assert(frame.rows[1].percentageValue:GetWidth() >= 28, "100% keeps its full measured width in narrow windows")
+local narrowTotal = frame.rows[1].value
+assert(
+    narrowTotal:GetStringWidth() * narrowTotal.textScale <= narrowTotal:GetWidth(),
+    "Full totals fit the numeric column in a narrow window"
+)
 frame.config.overrides.width = previousWidth
 session.totalAmount = secret
 app:RefreshWindows()
+assert(not frame.rows[1].percentageValue:IsShown(), "Restricted totals release the share column")
 assert(frame.rows[1].percentageValue.text == "", "Restricted totals clear a previously visible public percentage")
 session.totalAmount = nil
 frame.config.statistic = "Dps"
 app:RefreshWindows()
 assert(frame.rows[1]:IsShown())
 assert(
-    frame.rows[1].value.text == "3" and frame.rows[1].secondaryValue.text == "12.3k",
+    frame.rows[1].value.args[1] == 2.8 and frame.rows[1].secondaryValue.text == "12,345",
     "Rate display must swap primary and secondary values"
 )
 frame.config.overrides.numbers = "minimal"
@@ -1128,16 +1180,18 @@ assert(not frame.rows[1].percentageValue:IsShown(), "Minimal hides the share col
 frame.config.overrides.numbers = "compact"
 frame.config.statistic = "Dps"
 app:RefreshWindows()
-assert(frame.rows[1].value.text == "3" and frame.rows[1].secondaryValue:IsShown())
+assert(frame.rows[1].value.args[1] == 2.8 and frame.rows[1].secondaryValue:IsShown())
 assert(not frame.rows[1].percentageValue:IsShown(), "Compact shows rate and total without share")
 frame.config.overrides.numbers = "complete"
+session.totalAmount = 24690
 app:RefreshWindows()
 assert(frame.rows[1].secondaryValue:IsShown() and frame.rows[1].percentageValue:IsShown())
+session.totalAmount = nil
 frame.config.overrides.numbers = nil
 frame.config.statistic = "Interrupts"
 Enum.DamageMeterType.Interrupts = 2
 app:RefreshWindows()
-assert(frame.rows[1].value.text == "12.3k", "Action counts must not show a rate")
+assert(frame.rows[1].value.text == "12,345", "Action counts must not show a rate")
 assert(not frame.rows[1].secondaryValue:IsShown(), "Switching to action counts hides the pooled rate column")
 frame.config.statistic = "DamageDone"
 app:AddWindow()

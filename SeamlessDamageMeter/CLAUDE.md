@@ -27,8 +27,8 @@ checks.
 
 - Use the exported client API under `../_data/wow_forever` when adding statistics.
 - Names and amounts can be secret: pass them straight to FontString/StatusBar setters; never
-  compare, sort, concatenate or calculate with them. Only public amounts are abbreviated;
-  percentages with a secret input are left blank. Keep the client's order and never modify
+  compare, sort, concatenate or calculate with them. Public amounts use full, locale-grouped
+  numbers. Percentages with a secret input are left blank. Keep the client's order and never modify
   returned tables.
 - Live readability uses `canaccesstable` and lets secret leaves reach widgets; never use the
   archive's `issecrettable` rejection for live rendering.
@@ -79,9 +79,9 @@ keep roster order. Run `lua src/tests/damage-meter-threat.lua`.
   `app:RemoveSkin` deletes any skin but Default; windows using it fall back to Default.
   `config.modifyGlobalStyle` (default true) edits the shared skin; when false,
   `config.styleOverrides` take precedence (missing values inherit, false is valid).
-- Use owned Lua frames with client art/fonts, never native meter mixins. Column widths depend
-  only on public settings, never measured combat text. Reapply texture crops when pooling rows
-  so zoom does not accumulate. Regenerate `Textures/ShadedBar.tga` with
+- Use owned Lua frames with client art/fonts, never native meter mixins. Column widths use
+  public settings and representative digit counts from public values. Never measure combat text.
+  Reapply texture crops when pooling rows so zoom does not accumulate. Regenerate `Textures/ShadedBar.tga` with
   `python src/generate-meter-texture.py`.
 - `fixedHeight` (default on, `visibleLines` 7, 1–30 in quarter steps) sizes the window from its
   rows; `showResizeHandle`, `lockSize` and `lockPosition` ("Lock position outside Edit Mode") are

@@ -568,6 +568,9 @@ local function Percentage(amount, total)
     end
 end
 
+local TOTAL_COLUMN_SAMPLE = 888888
+local RATE_COLUMN_SAMPLE = 8888
+
 local function SetNumericText(label, value, rate, scale)
     if not IsPublic(value) then
         label:SetFormattedText(rate and "%.1f" or "%.0f", value)
@@ -580,7 +583,7 @@ local function SetNumericText(label, value, rate, scale)
         end
         -- Keep the columns aligned and size unusually large public numbers on their own.
         local digits = #rounded
-        local typicalDigits = rate and 5 or 7
+        local typicalDigits = rate and #tostring(RATE_COLUMN_SAMPLE) or #tostring(TOTAL_COLUMN_SAMPLE)
         if digits > typicalDigits then
             local groupedLength = digits + math.floor((digits - 1) / 3)
             local typicalLength = typicalDigits + math.floor((typicalDigits - 1) / 3)
@@ -599,24 +602,24 @@ local function SetRowValues(row, config, amount, rate, percentage, enemyPercenta
     app:StyleWindowLabel(row.name, config, true)
     local labels = { row.enemyPercentageValue, row.value, row.secondaryValue, row.percentageValue }
     local fontSize = app:GetWindowSetting(config, "fontSize")
-    local gap = math.max(3, fontSize * 0.35)
+    local gap = math.max(2, fontSize * 0.2)
     if not percentageMeasure then
         percentageMeasure = Label(UIParent)
         percentageMeasure:Hide()
         percentageMeasure:SetText("100%")
         totalMeasure = Label(UIParent)
         totalMeasure:Hide()
-        totalMeasure:SetText(BreakUpLargeNumbers(8888888))
+        totalMeasure:SetText(BreakUpLargeNumbers(TOTAL_COLUMN_SAMPLE))
         rateMeasure = Label(UIParent)
         rateMeasure:Hide()
-        rateMeasure:SetText(BreakUpLargeNumbers(88888) .. ".8")
+        rateMeasure:SetText(BreakUpLargeNumbers(RATE_COLUMN_SAMPLE) .. ".8")
     end
     app:StyleWindowLabel(percentageMeasure, config, true)
     app:StyleWindowLabel(totalMeasure, config, true)
     app:StyleWindowLabel(rateMeasure, config, true)
     local percentageWidth = math.ceil(percentageMeasure:GetStringWidth()) + 4
-    local totalWidth = math.ceil(totalMeasure:GetStringWidth()) + 4
-    local rateWidth = math.ceil(rateMeasure:GetStringWidth()) + 4
+    local totalWidth = math.ceil(totalMeasure:GetStringWidth()) + 2
+    local rateWidth = math.ceil(rateMeasure:GetStringWidth()) + 2
     local rateFirst = columns.rateFirst
     local widths = {
         percentageWidth,
@@ -657,7 +660,7 @@ local function SetRowValues(row, config, amount, rate, percentage, enemyPercenta
         "RIGHT",
         showEnemy and enemyPercentage ~= nil and row.enemyPercentageValue or row.value,
         "LEFT",
-        -gap,
+        -math.max(4, gap),
         0
     )
     local primary, secondary = amount, rate

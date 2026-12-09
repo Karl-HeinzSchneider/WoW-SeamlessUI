@@ -79,8 +79,8 @@ keep roster order. Run `lua src/tests/damage-meter-threat.lua`.
   `app:RemoveSkin` deletes any skin but Default; windows using it fall back to Default.
   `config.modifyGlobalStyle` (default true) edits the shared skin; when false,
   `config.styleOverrides` take precedence (missing values inherit, false is valid).
-- Use owned Lua frames with client art/fonts, never native meter mixins. Column widths use
-  public settings and representative digit counts from public values. Never measure combat text.
+- Use owned Lua frames with client art/fonts, never native meter mixins. Anchor value labels
+  by their natural width. Never read combat text widths from Lua.
   Reapply texture crops when pooling rows so zoom does not accumulate. Regenerate `Textures/ShadedBar.tga` with
   `python src/generate-meter-texture.py`.
 - `fixedHeight` (default on, `visibleLines` 7, 1–30 in quarter steps) sizes the window from its

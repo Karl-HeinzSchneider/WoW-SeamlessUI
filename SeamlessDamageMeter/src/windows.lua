@@ -1022,7 +1022,9 @@ CreateRow = function(frame, index)
                 generation = app.combatService.generation,
             }
             frame.offset = 0
-            app:RefreshWindows()
+            -- Open against the session that supplied this row and its hover details.
+            local session, message = app:GetSession(frame.config)
+            app:RefreshWindow(frame, session, message)
         end
     end)
     row:SetScript("OnHide", function()
@@ -1232,8 +1234,10 @@ function app:RefreshWindow(frame, session, message)
             if source then
                 detail.source = source
                 details, message = self:GetSourceDetails(config, source)
+                detail.unavailableReason = message
             else
-                message = L["This source is no longer available."]
+                -- A restricted row can lose its identity when the client returns fresh rows.
+                message = detail.unavailableReason or L["This source is no longer available."]
             end
         end
         sources = details and (details.deathEvents or details.combatSpells) or {}

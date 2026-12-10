@@ -441,6 +441,7 @@ assert(
     frame.detail and frame.rows[1].statusValue == secret and frame.rows[1].value.args[1] == secret,
     "Nested bars pass restricted amounts directly to widgets"
 )
+assert(sourceReads == 1, "Click reuses the visible session's hover result")
 assert(frame.statistic.text.args[1] == secret, "Nested names go directly to the header")
 local arrowAnchor = frame.statistic.arrow.points.CENTER
 assert(
@@ -510,11 +511,46 @@ assert(
 local readsBeforeRefresh = sourceReads
 app:RefreshWindows()
 assert(tooltip:IsShown() and sourceReads == readsBeforeRefresh + 1, "Live refresh preserves and updates the hover")
-UnitAffectingCombat = hoverCombatState
 frame.rows[1].entry.scripts.OnLeave()
 assert(not tooltip:IsShown() and tooltip.owner == nil)
 app:RefreshWindows()
 assert(not tooltip:IsShown(), "Refresh must not reopen a tooltip after leaving")
+
+local getLiveSession = C_DamageMeter.GetCombatSessionFromType
+local publicSource = session.combatSources[1]
+C_DamageMeter.GetCombatSessionFromType = function(...)
+    local current = getLiveSession(...)
+    current.combatSources[1] = {
+        sourceGUID = secret,
+        name = secret,
+        classFilename = "MAGE",
+        totalAmount = secret,
+        amountPerSecond = secret,
+    }
+    return current
+end
+app:RefreshWindows()
+local restrictedRow = frame.rows[1]
+restrictedRow.entry.scripts.OnEnter()
+local restrictedReason = "This source's identity is restricted in combat."
+assert(tooltip.targetMessage:IsShown() and tooltip.targetMessage.text == restrictedReason)
+local readsBeforeClick, detailReadsBeforeClick = reads, sourceReads
+restrictedRow.entry.scripts.OnMouseUp(nil, "LeftButton")
+assert(reads == readsBeforeClick, "Drill-down opens using the source already on screen")
+assert(
+    frame.message:IsShown() and frame.message.text == restrictedReason,
+    "Click explains the same restriction as hover"
+)
+app:RefreshWindows()
+assert(
+    frame.message:IsShown() and frame.message.text == restrictedReason,
+    "Fresh rows preserve the restriction message"
+)
+assert(sourceReads == detailReadsBeforeClick, "Restricted raid members never reach the spell details API")
+C_DamageMeter.GetCombatSessionFromType = getLiveSession
+session.combatSources[1] = publicSource
+UnitAffectingCombat = hoverCombatState
+frame:GetScript("OnMouseUp")(frame, "RightButton")
 session.combatSources[12].sourceCreatureID = 42
 frame.localRow.entry.scripts.OnEnter()
 assert(app.detailTooltip ~= tooltip and app.detailTooltip == app.postCombatTooltip)

@@ -518,6 +518,9 @@ assert(not tooltip:IsShown(), "Refresh must not reopen a tooltip after leaving")
 
 local getLiveSession = C_DamageMeter.GetCombatSessionFromType
 local publicSource = session.combatSources[1]
+frame.rows[1].entry.scripts.OnEnter()
+assert(tooltip.rows[1].icon.texture == 1001 and not tooltip.targetMessage:IsShown())
+local availableDetailReads = sourceReads
 C_DamageMeter.GetCombatSessionFromType = function(...)
     local current = getLiveSession(...)
     current.combatSources[1] = {
@@ -529,6 +532,19 @@ C_DamageMeter.GetCombatSessionFromType = function(...)
     }
     return current
 end
+app.combatService:Invalidate()
+frame.rows[1].entry.scripts.OnMouseUp(nil, "LeftButton")
+assert(
+    frame.detail and frame.rows[1].icon.texture == 1001 and frame.rows[1].statusValue == secret,
+    "Click opens the group member's visible spells even if a fresh session restricts their GUID"
+)
+app:RefreshWindows()
+assert(
+    frame.rows[1].icon.texture == 1001 and not frame.message:IsShown(),
+    "Nested details stay visible while the selected identity is restricted"
+)
+assert(sourceReads == availableDetailReads, "An available hover result needs no new spell query")
+frame:GetScript("OnMouseUp")(frame, "RightButton")
 app:RefreshWindows()
 local restrictedRow = frame.rows[1]
 restrictedRow.entry.scripts.OnEnter()

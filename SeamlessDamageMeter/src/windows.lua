@@ -515,7 +515,7 @@ end
 local function HideRowTooltip(row)
     local tooltip = app.detailTooltip
     if tooltip and tooltip.owner == row then
-        tooltip.owner = nil
+        tooltip.owner, tooltip.breakdown = nil, nil
         tooltip:Hide()
     end
 end
@@ -859,6 +859,7 @@ local function ShowRowTooltip(row, frame)
         return
     end
     local details, detailReason = app:GetSourceDetails(frame.config, row.source)
+    local breakdown = { details = details, reason = detailReason }
     details = details or { combatSpells = {}, totalAmount = row.source.totalAmount, maxAmount = row.source.totalAmount }
     local spells = details.deathEvents or details.combatSpells or {}
     local entries = {}
@@ -903,8 +904,7 @@ local function ShowRowTooltip(row, frame)
         app[poolKey] = tooltip
     end
     if app.detailTooltip and app.detailTooltip ~= tooltip then
-        app.detailTooltip.owner = nil
-        app.detailTooltip:Hide()
+        HideRowTooltip(app.detailTooltip.owner)
     end
     app.detailTooltip = tooltip
     local config = frame.config
@@ -917,6 +917,7 @@ local function ShowRowTooltip(row, frame)
         tooltip.offset = 0
     end
     tooltip.owner, tooltip.config = row, config
+    tooltip.breakdown = breakdown
     tooltip.capacity, tooltip.count = capacity, #entries
     tooltip.offset = math.max(0, math.min(tooltip.offset or 0, #entries - capacity))
     tooltip:SetScale(scale)
@@ -1010,6 +1011,8 @@ CreateRow = function(frame, index)
             and not frame.detail
             and frame.config.statistic ~= "Threat"
         then
+            local tooltip = app.detailTooltip
+            local hoveredBreakdown = tooltip and tooltip.owner == row and tooltip:IsShown() and tooltip.breakdown
             HideRowTooltip(row)
             frame.sourceOffset = frame.offset
             frame.detail = {
@@ -1022,9 +1025,8 @@ CreateRow = function(frame, index)
                 generation = app.combatService.generation,
             }
             frame.offset = 0
-            -- Open against the session that supplied this row and its hover details.
             local session, message = app:GetSession(frame.config)
-            app:RefreshWindow(frame, session, message)
+            app:RefreshWindow(frame, session, message, hoveredBreakdown)
         end
     end)
     row:SetScript("OnHide", function()
@@ -1151,7 +1153,7 @@ local function FindDetailSource(sources, selected)
     end
 end
 
-function app:RefreshWindow(frame, session, message)
+function app:RefreshWindow(frame, session, message, hoveredBreakdown)
     local config = frame.config
     local preview = session and session.isPreview
     local collapsed = self:IsWindowCollapsed(config)
@@ -1229,7 +1231,10 @@ function app:RefreshWindow(frame, session, message)
     local sources = session and session.combatSources or {}
     local details
     if detail then
-        if session then
+        if hoveredBreakdown then
+            details, message = hoveredBreakdown.details, hoveredBreakdown.reason
+            detail.unavailableReason = message
+        elseif session then
             local source = FindDetailSource(sources, detail.source)
             if source then
                 detail.source = source
@@ -1239,7 +1244,12 @@ function app:RefreshWindow(frame, session, message)
                 -- A restricted row can lose its identity when the client returns fresh rows.
                 message = detail.unavailableReason or L["This source is no longer available."]
             end
+            if not details and detail.details and self.live:IsRestricted() then
+                -- Keep the selected breakdown on screen while the client restricts its identity.
+                details, message = detail.details, nil
+            end
         end
+        detail.details = details
         sources = details and (details.deathEvents or details.combatSpells) or {}
         if #sources == 0 then
             message = message or L["No details available."]

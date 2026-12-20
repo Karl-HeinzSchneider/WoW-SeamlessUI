@@ -50,15 +50,16 @@ colors via `ChangeChatColor`, channels via `GetChannelList`). The profile holds 
   layout) doesn't overwrite it for everyone. Channels a window should show but the game refused
   on this character (`missingChannels`) are kept in the snapshot, so one character can't drop them
   for everyone; the channel list only grows by capture and shrinks on a `YOU_LEFT` notice.
-- `lines.lua` — `app.lines`, the only wrapper of the chat frames' `AddMessage` (ChatFrame1-10 at
-  file load, temporary windows via `FCF_OpenTemporaryWindow`; the combat log is passed through).
-  Features change chat lines by
-  `app.lines:Register(order, func(chatFrame, message, chatType), secretSafe)`: `chatType` comes from
+- `lines.lua` — `app.lines`, the secure post-hook on the chat frames' `AddMessage` (ChatFrame1-10
+  at file load, temporary windows via `FCF_OpenTemporaryWindow`; skips the combat log).
+  Features change newly inserted chat lines by
+  `app.lines:Register(order, func(chatFrame, message, chatType, infoID))`: `chatType` comes from
   the event AddMessage gets as 7th extra argument (so PARTY_LEADER, not PARTY), nil for print().
-  Each transform runs in pcall and checks its own feature's switch; secret lines only reach
-  `secretSafe` transforms, which may only concatenate. Orders: unread counts 1 (only counts), URLs
-  10, channel names 20, timestamps 1000 (last, so its copy link holds the final line). Never wrap
-  AddMessage anywhere else.
+  Each transform runs in pcall and checks its own feature's switch. Lines with secret arguments
+  skip transforms, and timestamp backfill skips secret entries. Orders: grouped battleground
+  notices 0, unread counts 1, class colors 5, URLs 10, channel names 20, timestamps 1000 (last, so
+  its copy link holds the final line). Individual battleground notices use Blizzard's message event
+  filters before insertion. Keep `AddMessage` on Blizzard's execution path.
 - `input.lua` — `app.input`: plain arrow keys browse the chat input's sent lines (not secure slash
   commands, no consecutive repeats; Down past the newest empties the input), `inputHistoryLines`
   deep, per window; with `persistInputHistory` kept in `db.char.inputHistory` (temporary windows not).
@@ -90,7 +91,7 @@ with `self:IsEnabled()`. Preserve these ownership boundaries:
 
 - Feature keys are persistent compatibility contracts; retain old SavedVariables names for migration.
 - New feature settings and defaults belong in their page under `src/options/`.
-- Keep the single AddMessage wrapper in `src/chat/lines.lua`; transforms must preserve secret-value handling.
+- Keep the chat line post-hook in `src/chat/lines.lua`; transforms must preserve secret-value handling.
 - Logout code reading settings registers AceDB `OnDatabaseShutdown`, never `PLAYER_LOGOUT`, because
   AceDB removes defaults when serializing its SavedVariables.
 - Preserve combat, Edit Mode readiness and preset-layout guards in chat synchronization.

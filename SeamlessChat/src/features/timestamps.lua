@@ -70,8 +70,7 @@ function module:GetStamp()
     return self.cachedStamp
 end
 
--- `message` with the stamp for `timeValue` (now when nil) in front. Chat lines can be secret values:
--- concatenating them is allowed, anything else isn't.
+-- A readable message with the stamp for `timeValue` (now when nil) in front.
 ---@param feature SeamlessChat.Timestamps
 ---@param timeValue integer?
 local function stamp(feature, message, timeValue)
@@ -81,14 +80,13 @@ local function stamp(feature, message, timeValue)
     return app.copy:WrapTimestamp(display, message) .. " " .. message
 end
 
--- The last line transform (src/chat/lines.lua), so the copy link holds the line as shown. It runs on
--- secret lines too: the stamp is only concatenated.
+-- The last line transform (src/chat/lines.lua), so the copy link holds the line as shown.
 app.lines:Register(1000, function(_, message)
     if not timestamps.stamping then
         return message
     end
     return stamp(timestamps, message)
-end, true)
+end)
 
 -- Stamps the lines already in the chat that arrived since `since` (GetTime()), with the time each
 -- one arrived: the lines printed before the settings loaded, or while the feature was off.
@@ -98,10 +96,14 @@ function module:Backfill(since)
         if frame.ForEachMessage and not IsCombatLog(frame) then
             local changed = false
             frame:ForEachMessage(function(entry)
+                if not app.lines:IsReadableEntry(entry) then
+                    return
+                end
                 local timestamp = app.lines:Readable(entry.timestamp)
-                if timestamp and timestamp >= since then
+                local message = app.lines:Readable(entry.message)
+                if type(message) == "string" and timestamp and timestamp >= since then
                     local arrived = now - math.floor(clock - timestamp + 0.5)
-                    local ok, stamped = pcall(stamp, self, entry.message, arrived)
+                    local ok, stamped = pcall(stamp, self, message, arrived)
                     if ok then
                         entry.message = stamped
                         changed = true

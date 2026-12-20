@@ -1,17 +1,12 @@
 ---@type string, SeamlessChat
 local _, app = ...
 
--- The one place chat lines are changed before a chat window shows them. Every chat window's
--- AddMessage (the method every line goes through, print() included) is wrapped once, at file load,
--- and runs the registered transforms in their order: clickable URLs, short channel names, ...,
--- the timestamp last. A transform checks its own feature's switch.
---
--- Chat lines can be secret values (in restricted content); only transforms registered as
--- `secretSafe` see those, and they may only concatenate them. The combat log isn't touched.
+-- Decorate readable entries after Blizzard inserts them. A secure post-hook leaves the native
+-- AddMessage path intact, including for restricted messages and the text-to-speech observer.
 
 ---@class SeamlessChat.Lines
 ---@field transforms SeamlessChat.LineTransform[] by order
----@field hooked table<Frame, true> chat frames whose AddMessage is wrapped
+---@field hooked table<Frame, true> chat frames with an AddMessage post-hook
 local lines = { transforms = {}, hooked = {} }
 app.lines = lines
 
@@ -20,16 +15,14 @@ app.lines = lines
 ---@class SeamlessChat.LineTransform
 ---@field order number lower runs first
 ---@field func SeamlessChat.LineTransformFunc
----@field secretSafe boolean may run on secret lines (concatenation only)
 
 -- A transform returns a new line, nil to keep it, or false to suppress it. `chatType` is the
 -- chat type the line came from ("GUILD", "PARTY_LEADER", "CHANNEL", ...), nil for print() and
 -- other lines that aren't chat messages.
 ---@param order number
 ---@param func SeamlessChat.LineTransformFunc
----@param secretSafe boolean?
-function lines:Register(order, func, secretSafe)
-    self.transforms[#self.transforms + 1] = { order = order, func = func, secretSafe = secretSafe or false }
+function lines:Register(order, func)
+    self.transforms[#self.transforms + 1] = { order = order, func = func }
     table.sort(self.transforms, function(a, b)
         return a.order < b.order
     end)
@@ -39,12 +32,36 @@ local function isSecret(value)
     return issecretvalue and issecretvalue(value) or false
 end
 
+local hasSecretArguments = hasanysecretvalues or isSecret
+
 -- Filter game values before comparing, converting or saving them.
 function lines:Readable(value)
     if isSecret(value) then
         return nil
     end
     return value
+end
+
+local function isReadableTable(value)
+    return type(lines:Readable(value)) == "table" and not (issecrettable and issecrettable(value))
+end
+
+function lines:IsReadableEntry(entry)
+    if not isReadableTable(entry) or hasSecretArguments(entry.message, entry.r, entry.g, entry.b, entry.extraData) then
+        return false
+    end
+    local extra = entry.extraData
+    if extra then
+        if not isReadableTable(extra) then
+            return false
+        end
+        for _, value in pairs(extra) do
+            if isSecret(value) then
+                return false
+            end
+        end
+    end
+    return true
 end
 
 -- Chat type of a line from AddMessage's extra arguments: chat messages pass (r, g, b, infoID,
@@ -58,52 +75,62 @@ end
 
 -- `message` after every transform that applies. A failing transform is skipped: it must never
 -- cost the chat line.
-function lines:Transform(chatFrame, message, ...)
-    if IsCombatLog(chatFrame) then
-        return message
-    end
-    local secret = isSecret(message)
-    if not secret and type(message) ~= "string" then
-        return message
-    end
+local function transformLine(chatFrame, message, ...)
     local chatType = chatTypeOf(...)
-    local infoID = self:Readable((select(4, ...)))
-    for _, transform in ipairs(self.transforms) do
-        if not secret or transform.secretSafe then
-            local ok, changed = pcall(transform.func, chatFrame, message, chatType, infoID)
-            if ok then
-                local changedIsSecret = isSecret(changed)
-                if not changedIsSecret and changed == false then
-                    return false
-                end
-                if changedIsSecret or type(changed) == "string" then
-                    message = changed
-                    secret = changedIsSecret
-                end
+    local infoID = lines:Readable((select(4, ...)))
+    for _, transform in ipairs(lines.transforms) do
+        local ok, changed = pcall(transform.func, chatFrame, message, chatType, infoID)
+        if ok and not isSecret(changed) then
+            if changed == false then
+                return false
+            end
+            if type(changed) == "string" then
+                message = changed
             end
         end
     end
     return message
 end
 
--- Wraps a chat frame's AddMessage once. The wrapper stays for the session; transforms that are
--- switched off just return the line unchanged.
+local function onMessageAdded(chatFrame, message, ...)
+    if hasSecretArguments(message, ...) or type(message) ~= "string" then
+        return
+    end
+    local entry
+    -- ForEachMessage starts at the newest entry, which AddMessage has just inserted.
+    chatFrame:ForEachMessage(function(newest)
+        entry = newest
+        return true
+    end)
+    if not isReadableTable(entry) or lines:Readable(entry.message) ~= message then
+        return
+    end
+    local ok, changed = pcall(transformLine, chatFrame, message, ...)
+    if not ok or changed == message then
+        return
+    end
+    if changed == false then
+        -- Blizzard enumerates oldest to newest for removal. Drop only the line just added,
+        -- even when the same notice already appears in the window.
+        local remaining = lines:Readable(chatFrame:GetNumMessages())
+        if remaining then
+            chatFrame:RemoveMessagesByPredicate(function()
+                remaining = remaining - 1
+                return remaining == 0
+            end)
+        end
+    else
+        entry.message = changed
+        chatFrame:MarkDisplayDirty()
+    end
+end
+
 function lines:HookFrame(frame)
-    if not frame or self.hooked[frame] or IsCombatLog(frame) then
+    if not frame or self.hooked[frame] or IsCombatLog(frame) or not frame.ForEachMessage then
         return
     end
     self.hooked[frame] = true
-    local addMessage = frame.AddMessage
-    frame.AddMessage = function(chatFrame, message, ...)
-        local ok, changed = pcall(self.Transform, self, chatFrame, message, ...)
-        if ok then
-            if not isSecret(changed) and changed == false then
-                return
-            end
-            message = changed
-        end
-        return addMessage(chatFrame, message, ...)
-    end
+    hooksecurefunc(frame, "AddMessage", onMessageAdded)
 end
 
 -- ChatFrame1-10 plus the temporary (whisper) windows opened so far.

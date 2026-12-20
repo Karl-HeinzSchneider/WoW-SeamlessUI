@@ -1,11 +1,14 @@
 ---@type string, SeamlessChat
 local _, app = ...
 
-local feature = app.features:New("battleground", {})
+local module = {}
+local feature = app.features:New("battleground", module)
 
 -- Blizzard_ChatFrame/Mainline/BattlegroundChatFilters.lua uses both individual
 -- notices and grouped summaries. The summaries go straight to AddMessage.
 local substitutions = { s = ".-", d = "%d+", ["%"] = "%%" }
+local EVENTS =
+    { "CHAT_MSG_SYSTEM", "CHAT_MSG_BG_SYSTEM_NEUTRAL", "CHAT_MSG_BG_SYSTEM_ALLIANCE", "CHAT_MSG_BG_SYSTEM_HORDE" }
 local patterns = {}
 for _, key in ipairs({
     "ERR_BG_PLAYER_JOINED_SS",
@@ -28,28 +31,44 @@ for _, key in ipairs({
     end
 end
 
-app.lines:Register(0, function(_, message, chatType, infoID)
-    if not feature:IsEnabled() then
-        return
-    end
-    if chatType == nil then
-        if
-            infoID == nil
-            or (
-                infoID ~= ChatTypeInfo.SYSTEM.id
-                and infoID ~= ChatTypeInfo.BG_SYSTEM_NEUTRAL.id
-                and infoID ~= ChatTypeInfo.BG_SYSTEM_ALLIANCE.id
-                and infoID ~= ChatTypeInfo.BG_SYSTEM_HORDE.id
-            )
-        then
-            return
-        end
-    elseif chatType ~= "SYSTEM" and not chatType:match("^BG_SYSTEM_") then
-        return
-    end
-
+local function isNotice(message)
     for _, pattern in ipairs(patterns) do
         if message:match(pattern) then
+            return true
+        end
+    end
+    return false
+end
+
+local function filterNotice(frame, _, message, ...)
+    if
+        not IsCombatLog(frame)
+        and not (hasanysecretvalues and hasanysecretvalues(message, ...))
+        and type(app.lines:Readable(message)) == "string"
+    then
+        return isNotice(message)
+    end
+end
+
+function module:OnEnable()
+    for _, event in ipairs(EVENTS) do
+        ChatFrameUtil.AddMessageEventFilter(event, filterNotice)
+    end
+end
+
+function module:OnDisable()
+    for _, event in ipairs(EVENTS) do
+        ChatFrameUtil.RemoveMessageEventFilter(event, filterNotice)
+    end
+end
+
+-- Grouped summaries are inserted directly by Blizzard and never pass through the event filter.
+app.lines:Register(0, function(_, message, chatType, infoID)
+    if not feature:IsEnabled() or chatType then
+        return
+    end
+    for _, event in ipairs(EVENTS) do
+        if infoID == ChatTypeInfo[event:sub(10)].id and isNotice(message) then
             return false
         end
     end

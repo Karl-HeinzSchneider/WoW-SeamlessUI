@@ -24,6 +24,10 @@ local function colorForGUID(guid)
 end
 
 local function colorForName(name)
+    -- GetClubMembers and GetMemberInfo can return secrets during chat messaging lockdown.
+    if C_ChatInfo.InChatMessagingLockdown() then
+        return
+    end
     local normalizedName = Ambiguate(name, "none"):lower()
     local clubID = C_Club.GetGuildClubId()
     if clubID then
@@ -39,12 +43,16 @@ local function colorForName(name)
     return friend and colorForGUID(app.lines:Readable(friend.guid))
 end
 
-local function colorWhisperName(event, decoratedName, _, name, ...)
+local function colorWhisperName(event, decoratedName, message, name, ...)
     if event ~= "CHAT_MSG_WHISPER" and event ~= "CHAT_MSG_WHISPER_INFORM" then
         return
     end
-    name = app.lines:Readable(name)
-    if not name or not decoratedName or decoratedName:find("|c", 1, true) then
+    if
+        type(app.lines:Readable(message)) ~= "string"
+        or type(app.lines:Readable(name)) ~= "string"
+        or type(app.lines:Readable(decoratedName)) ~= "string"
+        or decoratedName:find("|c", 1, true)
+    then
         return
     end
     local guid = app.lines:Readable((select(10, ...)))

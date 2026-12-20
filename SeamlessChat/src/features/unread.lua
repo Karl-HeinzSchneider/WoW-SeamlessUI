@@ -120,11 +120,9 @@ end
 function module:OnInitialize()
     self.counts = {}
     self.badges = {}
-    -- Secret lines count too: the line itself is never touched.
-    app.lines:Register(ORDER, function(chatFrame, message, chatType)
+    app.lines:Register(ORDER, function(chatFrame, _, chatType)
         feature:Count(chatFrame, chatType)
-        return message
-    end, true)
+    end)
     hooksecurefunc("FCFDock_SelectWindow", function(_, chatFrame)
         if chatFrame then
             self:Clear(chatFrame)

@@ -88,6 +88,14 @@ app.lines:Register(1000, function(_, message)
     return stamp(timestamps, message)
 end)
 
+-- Restricted messages can receive a display prefix without reading their contents. Keep
+-- this separate from stamp(): even readable text with restricted metadata gets no copy link.
+app.lines.restrictedTimestamp = function(message)
+    if timestamps.stamping then
+        return (timestamps:GetStamp() .. " ") .. message
+    end
+end
+
 -- Stamps the lines already in the chat that arrived since `since` (GetTime()), with the time each
 -- one arrived: the lines printed before the settings loaded, or while the feature was off.
 function module:Backfill(since)

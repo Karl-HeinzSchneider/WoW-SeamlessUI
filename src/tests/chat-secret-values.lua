@@ -6,10 +6,20 @@ local function fail()
     error("restricted value used")
 end
 
-local secret = setmetatable({}, { __index = fail, __concat = fail, __tostring = fail })
+local stampedSecret = setmetatable({}, { __index = fail, __tostring = fail })
+local secretConcatenations = 0
+local secret = setmetatable({}, {
+    __index = fail,
+    __concat = function(prefix)
+        equal(prefix, "[12:00] ")
+        secretConcatenations = secretConcatenations + 1
+        return stampedSecret
+    end,
+    __tostring = fail,
+})
 local secretTable = setmetatable({}, { __index = fail, __newindex = fail })
 function issecretvalue(value)
-    return value == secret
+    return value == secret or value == stampedSecret
 end
 function issecrettable(value)
     return value == secretTable
@@ -102,7 +112,10 @@ equal(frame:AddMessage(secret, nil, 1, nil, 42, nil, nil, "CHAT_MSG_PARTY_LEADER
 equal(delivered.n, 10)
 equal(delivered[2], secret)
 equal(delivered[9], "CHAT_MSG_PARTY_LEADER")
-equal(frame:AddMessage("public text with restricted metadata", nil, secret), "added")
+equal(
+    frame:AddMessage("public text with restricted metadata", nil, secret, nil, 42, nil, nil, "CHAT_MSG_PARTY_LEADER"),
+    "added"
+)
 equal(delivered[2], "public text with restricted metadata")
 equal(delivered[4], secret)
 equal(frame:AddMessage(123), "added")
@@ -183,6 +196,40 @@ equal(publicEntry.message, "[12:00] public")
 equal(secretEntry.message, secret)
 equal(restrictedMetadata.message, "public text with restricted metadata")
 equal(dirty, 1)
+
+-- Restricted lines receive only a display stamp, even when only their metadata is secret.
+-- No content transform or copy callback may see these lines.
+local copyCalls = 0
+app.copy.WrapTimestamp = function(_, display)
+    copyCalls = copyCalls + 1
+    return display
+end
+local transformCalls = calls
+equal(frame:AddMessage(secret, nil, 1, nil, 42, nil, nil, "CHAT_MSG_PARTY_LEADER"), "added")
+equal(delivered[2], secret)
+equal(entries[1].message, stampedSecret)
+equal(secretConcatenations, 1)
+equal(dirty, 2)
+equal(frame:AddMessage("public text with restricted metadata", nil, secret), "added")
+equal(entries[1].message, "[12:00] public text with restricted metadata")
+equal(copyCalls, 0)
+equal(calls, transformCalls)
+equal(dirty, 3)
+
+-- Disabling timestamps leaves restricted messages and their metadata untouched.
+timestamps:StopStamping()
+equal(frame:AddMessage(secret, nil, secret), "added")
+equal(entries[1].message, secret)
+equal(delivered[4], secret)
+equal(secretConcatenations, 1)
+equal(dirty, 3)
+
+-- Readable messages still use the full pipeline and clickable timestamps.
+timestamps.stamping = true
+equal(frame:AddMessage("public", nil, nil, nil, 42, nil, nil, "CHAT_MSG_PARTY_LEADER"), "added")
+equal(entries[1].message, "[12:00] public transformed")
+equal(copyCalls, 1)
+equal(calls, transformCalls + 1)
 
 local lockdown = true
 local senderFilter

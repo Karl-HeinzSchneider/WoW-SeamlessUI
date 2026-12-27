@@ -56,7 +56,9 @@ colors via `ChangeChatColor`, channels via `GetChannelList`). The profile holds 
   `app.lines:Register(order, func(chatFrame, message, chatType, infoID))`: `chatType` comes from
   the event AddMessage gets as 7th extra argument (so PARTY_LEADER, not PARTY), nil for print().
   Each transform runs in pcall and checks its own feature's switch. Lines with secret arguments
-  skip transforms, and timestamp backfill skips secret entries. Orders: grouped battleground
+  skip transforms; a separate `restrictedTimestamp` callback only concatenates the display stamp
+  onto their newest stored text, without copy links or content inspection. Timestamp backfill
+  skips secret entries. Orders: grouped battleground
   notices 0, unread counts 1, class colors 5, URLs 10, channel names 20, timestamps 1000 (last, so
   its copy link holds the final line). Individual battleground notices use Blizzard's message event
   filters before insertion. Keep `AddMessage` on Blizzard's execution path.

@@ -1,12 +1,13 @@
 ---@type string, SeamlessChat
 local _, app = ...
 
--- Decorate readable entries after Blizzard inserts them. A secure post-hook leaves the native
+-- Decorate entries after Blizzard inserts them. A secure post-hook leaves the native
 -- AddMessage path intact, including for restricted messages and the text-to-speech observer.
 
 ---@class SeamlessChat.Lines
 ---@field transforms SeamlessChat.LineTransform[] by order
 ---@field hooked table<Frame, true> chat frames with an AddMessage post-hook
+---@field restrictedTimestamp (fun(message: any): any)? Concatenates a display prefix only; never inspects or stores the text.
 local lines = { transforms = {}, hooked = {} }
 app.lines = lines
 
@@ -93,7 +94,11 @@ local function transformLine(chatFrame, message, ...)
 end
 
 local function onMessageAdded(chatFrame, message, ...)
-    if hasSecretArguments(message, ...) or type(message) ~= "string" then
+    local restricted = hasSecretArguments(message, ...)
+    if restricted and not lines.restrictedTimestamp then
+        return
+    end
+    if not restricted and type(message) ~= "string" then
         return
     end
     local entry
@@ -102,7 +107,24 @@ local function onMessageAdded(chatFrame, message, ...)
         entry = newest
         return true
     end)
-    if not isReadableTable(entry) or lines:Readable(entry.message) ~= message then
+    if not isReadableTable(entry) then
+        return
+    end
+    if restricted then
+        -- Only the newest stored text matters for a display prefix. Restricted colors or
+        -- metadata must not prevent timestamps, and secret text must never reach transforms
+        -- that inspect it or keep it for copying, history or logging.
+        local text = entry.message
+        if isSecret(text) or type(text) == "string" then
+            local ok, stamped = pcall(lines.restrictedTimestamp, text)
+            if ok and (isSecret(stamped) or type(stamped) == "string") then
+                entry.message = stamped
+                chatFrame:MarkDisplayDirty()
+            end
+        end
+        return
+    end
+    if lines:Readable(entry.message) ~= message then
         return
     end
     local ok, changed = pcall(transformLine, chatFrame, message, ...)

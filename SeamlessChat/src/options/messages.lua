@@ -239,7 +239,7 @@ app.optionPages.messages = {
                     format = "%H:%M:%S", -- one of FORMATS, or "custom" for customFormat
                     customFormat = "%H:%M:%S",
                     brackets = "square", -- key of BRACKETS
-                    colored = false, -- own color instead of the message's
+                    colored = true, -- use the subdued timestamp color by default
                     color = { r = 0.6, g = 0.6, b = 0.6 },
                 },
                 urls = {

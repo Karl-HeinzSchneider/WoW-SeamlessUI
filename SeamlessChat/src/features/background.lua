@@ -7,8 +7,8 @@ local log = app.logger
 
 -- One background color and opacity for every chat window and its tab (temporary ones too),
 -- whatever each window has saved. Only what is shown changes (the doNotSave path of the game's
--- setters): the windows' own backgrounds, and with them the synced chat setup, stay as they are
--- and come back when disabled. The game redraws a background through FCF_SetWindowColor /
+-- setters). Disabling the feature restores each window's saved background. The game redraws
+-- a background through FCF_SetWindowColor /
 -- FCF_SetWindowAlpha (login, new whisper windows, reset, the tab menu); hooks on them paint ours
 -- over it.
 ---@class SeamlessChat.Background : SeamlessChat.Feature

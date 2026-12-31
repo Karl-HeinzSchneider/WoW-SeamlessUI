@@ -55,14 +55,6 @@ function addon:OnSlashCommand(input)
     elseif cmd == "reset" then
         app.core.db:ResetProfile()
         log:chat(L["Profile reset"])
-    elseif cmd == "save" then
-        if app.sync:Save(true) then
-            log:chat(L["Saved this character's chat; your other characters get it at their next login."])
-        else
-            log:chat(L["The chat hasn't loaded yet, try again in a moment."])
-        end
-    elseif cmd == "apply" then
-        app.sync:Apply()
     elseif cmd == "log" then
         SeamlessChatLogWindow:Toggle()
     elseif cmd == "search" then
@@ -70,7 +62,7 @@ function addon:OnSlashCommand(input)
         app.chatLog:Search(input:match("^%s*%S+%s*(.-)%s*$") or "")
     else
         log:chat(
-            L["Commands: /seamlesschat [options], /seamlesschat log, /seamlesschat search <text>, /seamlesschat save, /seamlesschat apply, /seamlesschat loglevel <level>, /seamlesschat reset"]
+            L["Commands: /seamlesschat [options], /seamlesschat log, /seamlesschat search <text>, /seamlesschat loglevel <level>, /seamlesschat reset"]
         )
     end
 end

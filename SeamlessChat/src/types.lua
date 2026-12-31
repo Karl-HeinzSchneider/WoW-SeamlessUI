@@ -13,8 +13,6 @@
 ---@field dbDefaults SeamlessChat.DBDefaults
 ---@field db SeamlessChat.DB
 ---@field options SeamlessChat.Options  # Custom settings pages
----@field chatState SeamlessChat.ChatState  # reads and writes the game's chat setup
----@field sync SeamlessChat.Sync  # keeps the chat setup the same on every character
 ---@field features SeamlessChat.Features  # the optional features (src/features/)
 ---@field copy SeamlessChat.Copy  # copying chat lines
 ---@field chatLog SeamlessChat.ChatLog  # the searchable message database

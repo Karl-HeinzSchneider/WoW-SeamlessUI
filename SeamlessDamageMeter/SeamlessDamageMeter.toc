@@ -1,12 +1,13 @@
 ## Interface: 16001
 ## Title: Seamless: Damage Meter
 ## Group: Seamless
-## Notes: Custom Damage and Threat Meter. |n|cffbbbbbbBy Karl-Heinz Schneider|r|n|n|TInterface/Addons/Seamless/assets/core/coffee:12:12|t |cff82c5ffbuymeacoffee.com/karlheinzschneider|r
+## Notes: Stale and unsupported. Custom Damage and Threat Meter. |n|cffbbbbbbBy Karl-Heinz Schneider|r|n|n|TInterface/Addons/Seamless/assets/core/coffee:12:12|t |cff82c5ffbuymeacoffee.com/karlheinzschneider|r
 ## IconTexture: Interface\Icons\INV_Misc_Orb_Blue
 ## Author: Karl-HeinzSchneider
 ## Version: |cff8080ff@project-version@|r
 ## Dependencies: Seamless
 ## DefaultState: disabled
+## LoadOnDemand: 1
 ## SavedVariables: SeamlessDamageMeterDB
 ## X-License: MIT
 ## X-Website: https://github.com/Karl-HeinzSchneider/WoW-SeamlessUI

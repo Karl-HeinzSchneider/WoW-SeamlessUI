@@ -19,9 +19,6 @@ instead of replacing it: each part is a separate addon you can switch on or off.
   anchoring, scale, backgrounds and borders, player and NPC text, status tags and raid markers,
   targets and "targeted by", customizable and hideable health bars, item level, IDs, stack sizes, vendor prices, spell IDs
   and aura casters.
-- **SeamlessDamageMeter**: up to six movable, resizable meter windows on the client's combat
-  statistics (damage, DPS, healing, HPS, absorbs, interrupts, dispels, damage taken, deaths) and a
-  live threat meter, with spell breakdowns on hover or click, shared skins and favorites.
 - **SeamlessUI**: extra controls in the game's Edit Mode (exact positions and anchors for Blizzard
   frames, and the Style settings of the other addons), minimap options (square shape, hidden
   header buttons), a movable combined bags window, an FPS display with optional latency and
@@ -37,10 +34,13 @@ instead of replacing it: each part is a separate addon you can switch on or off.
   configurable hold time after a cast, player bar size and movable target and focus bars, with
   each bar's settings in Edit Mode.
 
-**SeamlessChat** is stale and unsupported. Its source remains in the repository and release
-archives exclude it. A development link leaves it available for manual loading only. Enable it
-in the game's AddOns list and use its Load button to test it. See the
-[SeamlessChat overview](docs/seamless-chat-overview.md).
+**SeamlessChat** and **SeamlessDamageMeter** are stale and unsupported. Their source remains in
+the repository and release archives exclude them. With a development link, enable the addon in
+the game's AddOns list and use its Load button to test it. See the
+[SeamlessChat overview](docs/seamless-chat-overview.md) for details on the chat addon.
+
+After loading SeamlessDamageMeter, `/sdm` and `/seamlessdamagemeter` open its options.
+`/sdm new` adds a window, and `/sdm show` shows hidden windows.
 
 ## Installation
 
@@ -61,17 +61,17 @@ suite. Blizzard's AddOns options panels are currently not registered.
 | `/seamless reset`                                              | Resets the current suite profile.                                                              |
 | `/rl`, `/kb`                                                   | Reload the UI and start Quick Keybind Mode (each can be switched off under Seamless > Tweaks). |
 | `/seamlessunitframes`, `/seamlesstooltip`                      | Open the addon's options; `reset` resets its current profile.                                  |
-| `/sdm`, `/seamlessdamagemeter`                                 | Opens the Damage Meter options; `/sdm new` adds a window, `/sdm show` shows hidden windows.    |
 | `/seamlessui`                                                  | Opens the UI options; `reset` resets its current profile.                                      |
 | `/seamlessdarkmode`, `/seamlessactionbars`, `/seamlesscastbar` | Open the addon's options.                                                                      |
 
 ## Edit Mode
 
 Seamless adds a panel below the game's Edit Mode window. Its **Frames** list turns on previews of
-the suite's own frames (damage meter windows, FPS display, target and focus cast bars, target of
-target frames, combined bags, group loot) so they can be selected and moved. Selecting a frame shows its settings, including a Position section with
-exact anchors and a quick anchor picker. With SeamlessUI enabled, Blizzard's own frames get the
-same position controls and the Style settings of the other addons.
+the suite's own frames (FPS display, target and focus cast bars, target of target frames,
+combined bags, group loot) so they can be selected and moved. Selecting a frame shows its
+settings, including a Position section with exact anchors and a quick anchor picker. With
+SeamlessUI enabled, Blizzard's own frames get the same position controls and the Style settings
+of the other addons.
 
 ## Development
 

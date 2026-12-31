@@ -19,8 +19,7 @@ instead of replacing it: each part is a separate addon you can switch on or off.
   anchoring, scale, backgrounds and borders, player and NPC text, status tags and raid markers,
   targets and "targeted by", customizable and hideable health bars, item level, IDs, stack sizes, vendor prices, spell IDs
   and aura casters.
-- **SeamlessChat**: the same chat setup (windows, channels, message types, colors) on every
-  character, input history, timestamps, saved message history, copy and searchable log windows,
+- **SeamlessChat**: input history, timestamps, saved message history, copy and searchable log windows,
   battleground join and leave filtering, clickable URLs, short channel names, class colors, fading,
   backgrounds, unread counts on tabs and a restyled chat button bar.
 - **SeamlessDamageMeter**: up to six movable, resizable meter windows on the client's combat
@@ -60,7 +59,7 @@ suite. Blizzard's AddOns options panels are currently not registered.
 | `/seamless reset`                                              | Resets the current suite profile.                                                              |
 | `/rl`, `/kb`                                                   | Reload the UI and start Quick Keybind Mode (each can be switched off under Seamless > Tweaks). |
 | `/seamlessunitframes`, `/seamlesstooltip`                      | Open the addon's options; `reset` resets its current profile.                                  |
-| `/seamlesschat`                                                | Opens the Chat options; `log` or `search <text>` opens the chat log, `save`/`apply` the sync.  |
+| `/seamlesschat`                                                | Opens the Chat options; `log` or `search <text>` opens the chat log.                           |
 | `/sdm`, `/seamlessdamagemeter`                                 | Opens the Damage Meter options; `/sdm new` adds a window, `/sdm show` shows hidden windows.    |
 | `/seamlessui`                                                  | Opens the UI options; `reset` resets its current profile.                                      |
 | `/seamlessdarkmode`, `/seamlessactionbars`, `/seamlesscastbar` | Open the addon's options.                                                                      |

@@ -596,7 +596,9 @@ assert(not rank:Read("disabled"), "Obsolete bar enable values no longer guard fe
 assert(coreApp.config.categories.SeamlessTooltip.header)
 assert(coreApp.config.categories["SeamlessTooltip:units"])
 assert(apps.SeamlessChat.dbDefaults.profile.features.timestamps.format == "%H:%M:%S")
-assert(apps.SeamlessChat.dbDefaults.profile.sync.windows)
+assert(apps.SeamlessChat.optionPages.general.config.args.sync == nil)
+assert(apps.SeamlessChat.dbDefaults.profile.sync == nil)
+assert(apps.SeamlessChat.optionPages.windows.config.args.background.args.color.hasAlpha)
 assert(apps.SeamlessTooltip.dbDefaults.profile.features.Backdrop.backgroundColor.r == 0.09)
 assert(apps.SeamlessUnitframes.dbDefaults.profile.unitFrames.player.healthBarColor == "class")
 

@@ -1,5 +1,8 @@
 # SeamlessDamageMeter
 
+This addon is stale and unsupported. Release packages exclude it. A development link allows
+manual loading from the game's AddOns list.
+
 Optional damage and threat meter: up to `app.MAX_WINDOWS` (6) windows on top of the client's
 `C_DamageMeter`.
 The `SeamlessDamageMeter` namespace in `SeamlessDB` holds shared suite profiles (window layouts,

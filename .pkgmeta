@@ -7,15 +7,15 @@ move-folders:
   Seamless/Seamless: Seamless
   Seamless/SeamlessUnitframes: SeamlessUnitframes
   Seamless/SeamlessTooltip: SeamlessTooltip
-  Seamless/SeamlessDamageMeter: SeamlessDamageMeter
   Seamless/SeamlessUI: SeamlessUI
   Seamless/SeamlessDarkmode: SeamlessDarkmode
   Seamless/SeamlessActionBars: SeamlessActionBars
   Seamless/SeamlessCastbar: SeamlessCastbar
 
 ignore:
-  # Stale and unsupported addon retained in source.
+  # Stale and unsupported addons retained in source.
   - SeamlessChat
+  - SeamlessDamageMeter
   # Root tooling (the root src/ would also collide with SeamlessUnitframes/src/ when the addon is moved).
   - docs
   - screenshots
@@ -35,7 +35,6 @@ ignore:
   - SeamlessUnitframes/src/types.lua
   - Seamless/src/types.lua
   - SeamlessTooltip/src/types.lua
-  - SeamlessDamageMeter/src/types.lua
   - SeamlessUI/src/types.lua
   - SeamlessDarkmode/src/types.lua
   - SeamlessActionBars/src/types.lua

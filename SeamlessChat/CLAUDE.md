@@ -1,5 +1,7 @@
 # SeamlessChat
 
+**Status:** Stale and unsupported. Kept in the repository for reference and excluded from release archives.
+
 Optional chat addon. The `SeamlessChat` namespace in `SeamlessDB` holds addon settings in suite profiles
 and per-character input history; `SeamlessChatHistoryDB` and `SeamlessChatLogDB` are per-character
 saved lines and the chat log.

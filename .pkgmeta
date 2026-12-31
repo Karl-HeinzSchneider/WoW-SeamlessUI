@@ -1,13 +1,12 @@
 # Suite archive: the core addon Seamless/ is the package folder (its TOC supplies the project
 # ids); every feature addon is moved out next to it as a sibling folder in the zip.
-# Every addon folder in the repo is listed in move-folders; an addon left out must be ignored.
+# Shipped addons are listed in move-folders. Unshipped addons are listed in ignore.
 package-as: Seamless
 
 move-folders:
   Seamless/Seamless: Seamless
   Seamless/SeamlessUnitframes: SeamlessUnitframes
   Seamless/SeamlessTooltip: SeamlessTooltip
-  Seamless/SeamlessChat: SeamlessChat
   Seamless/SeamlessDamageMeter: SeamlessDamageMeter
   Seamless/SeamlessUI: SeamlessUI
   Seamless/SeamlessDarkmode: SeamlessDarkmode
@@ -15,6 +14,8 @@ move-folders:
   Seamless/SeamlessCastbar: SeamlessCastbar
 
 ignore:
+  # Stale and unsupported addon retained in source.
+  - SeamlessChat
   # Root tooling (the root src/ would also collide with SeamlessUnitframes/src/ when the addon is moved).
   - docs
   - screenshots
@@ -34,7 +35,6 @@ ignore:
   - SeamlessUnitframes/src/types.lua
   - Seamless/src/types.lua
   - SeamlessTooltip/src/types.lua
-  - SeamlessChat/src/types.lua
   - SeamlessDamageMeter/src/types.lua
   - SeamlessUI/src/types.lua
   - SeamlessDarkmode/src/types.lua

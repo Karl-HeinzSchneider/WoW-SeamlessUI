@@ -38,7 +38,9 @@ instead of replacing it: each part is a separate addon you can switch on or off.
   each bar's settings in Edit Mode.
 
 **SeamlessChat** is stale and unsupported. Its source remains in the repository and release
-archives exclude it. See the [SeamlessChat overview](docs/seamless-chat-overview.md).
+archives exclude it. A development link leaves it available for manual loading only. Enable it
+in the game's AddOns list and use its Load button to test it. See the
+[SeamlessChat overview](docs/seamless-chat-overview.md).
 
 ## Installation
 

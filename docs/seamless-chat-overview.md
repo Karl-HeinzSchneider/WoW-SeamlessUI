@@ -2,7 +2,7 @@
 
 **Status:** SeamlessChat is stale and unsupported. The source remains available for reference and release archives exclude it.
 
-SeamlessChat is an optional WoW Forever addon that depends on Seamless Core. The addon starts disabled in its TOC. Once enabled, a fresh profile turns on 11 of its 12 switchable features. Unread counts are the exception. Chat input history has its own settings and runs whenever the addon is active.
+SeamlessChat is an optional WoW Forever addon that depends on Seamless Core. Its TOC defaults to disabled and requires an explicit load even if the game has remembered it as enabled. Once loaded, a fresh profile turns on 11 of its 12 switchable features. Unread counts are the exception. Chat input history has its own settings and runs whenever the addon is active.
 
 The largest pieces are the searchable chat log, replacement button bar, and copy UI. Together they account for about **44% of the loaded Lua and XML** before counting their settings. The smaller message-formatting features mostly share one post-hook.
 

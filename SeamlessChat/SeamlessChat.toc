@@ -7,6 +7,7 @@
 ## Version: |cff8080ff@project-version@|r
 ## Dependencies: Seamless
 ## DefaultState: disabled
+## LoadOnDemand: 1
 ## SavedVariables: SeamlessChatDB
 ## SavedVariablesPerCharacter: SeamlessChatHistoryDB, SeamlessChatLogDB
 ## X-License: MIT

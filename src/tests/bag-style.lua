@@ -422,6 +422,12 @@ app.db.profile = collapsedProfile
 app.RefreshBagStyle()
 assert(not expandedCVar and not CharacterBag0Slot:IsShown(), "switching back restores collapsed state")
 SetCVar("expandBagBar", true)
+local nativeNormal = CharacterBag0Slot.normal
+nativeNormal:SetAllPoints(CharacterBag0Slot)
+CharacterBag0Slot:UpdateTextures()
+nativeNormal:ClearAllPoints()
+nativeNormal:SetPoint("TOPLEFT", CharacterBag0Slot, "TOPLEFT", 5, -6)
+CharacterBag0Slot:UpdateTextures()
 combat = true
 app.db.profile = { bags = { retailStyle = false, spacing = 4 } }
 app.RefreshBagStyle()
@@ -435,6 +441,9 @@ for _, b in ipairs(list) do
     assert(b:GetWidth() == 45 and b.normal:GetAtlas() == "square")
     assert(b.icon:GetNumMaskTextures() == 1 and b.icon:GetMaskTexture(1) == b.SquareMask)
 end
+local point, relativeTo, relativePoint, x, y = nativeNormal:GetPoint(1)
+assert(nativeNormal:GetNumPoints() == 1, "restoring the newer snapshot drops the old second anchor")
+assert(point == "TOPLEFT" and relativeTo == CharacterBag0Slot and relativePoint == "TOPLEFT" and x == 5 and y == -6)
 assert(
     KeyRingButton.icon:GetAtlas() == "UI-HUD-ActionBar-Keyring-Small",
     "restore the keyring atlas, not just its sheet"

@@ -10,28 +10,28 @@ local buttons, hooked, masks = {}, {}, {}
 local barState
 local events
 
-local function points(region)
-    local result = {}
-    for index = 1, region:GetNumPoints() do
-        result[index] = { region:GetPoint(index) }
-    end
-    return result
-end
-
 local function setPoints(region, anchors)
     region:ClearAllPoints()
     for _, anchor in ipairs(anchors) do
-        region:SetPoint(unpack(anchor))
+        region:SetPoint(unpack(anchor, 1, 5))
     end
 end
 
-local function capture(region)
-    return {
-        points = points(region),
-        width = region:GetWidth(),
-        height = region:GetHeight(),
-        alpha = region:GetAlpha(),
-    }
+local function capture(region, state)
+    state = state or { points = {} }
+    state.width = region:GetWidth()
+    state.height = region:GetHeight()
+    state.alpha = region:GetAlpha()
+    local count = region:GetNumPoints()
+    for index = 1, count do
+        local anchor = state.points[index] or {}
+        anchor[1], anchor[2], anchor[3], anchor[4], anchor[5] = region:GetPoint(index)
+        state.points[index] = anchor
+    end
+    for index = count + 1, #state.points do
+        state.points[index] = nil
+    end
+    return state
 end
 
 local function restore(region, state)
@@ -40,28 +40,38 @@ local function restore(region, state)
     region:SetAlpha(state.alpha)
 end
 
-local function textures(button)
-    return {
-        button:GetNormalTexture(),
-        button:GetPushedTexture(),
-        button:GetHighlightTexture(),
-        button.SlotHighlightTexture,
-    }
+local function readTextures(button, regions)
+    regions[1] = button:GetNormalTexture()
+    regions[2] = button:GetPushedTexture()
+    regions[3] = button:GetHighlightTexture()
+    regions[4] = button.SlotHighlightTexture
 end
 
-local function captureTextures(button, state)
-    state.textures = {}
-    for _, texture in ipairs(textures(button)) do
-        local saved = capture(texture)
-        saved.atlas = texture:GetAtlas()
-        saved.texture = texture:GetTexture()
-        saved.coords = { texture:GetTexCoord() }
+local function captureArtwork(region, saved)
+    saved.atlas = region:GetAtlas()
+    saved.texture = region:GetTexture()
+    local coords = saved.coords or {}
+    coords[1], coords[2], coords[3], coords[4], coords[5], coords[6], coords[7], coords[8] = region:GetTexCoord()
+    saved.coords = coords
+end
+
+local function captureTextures(state)
+    -- Inventory updates can redraw the same buttons repeatedly. Reuse each slot's snapshot.
+    local count = 0
+    for index, texture in ipairs(state.regions) do
+        local saved = capture(texture, state.textures[index])
+        saved.region = texture
+        captureArtwork(texture, saved)
         saved.rotation = texture:GetRotation()
-        state.textures[texture] = saved
+        state.textures[index] = saved
+        count = index
+    end
+    for index = count + 1, #state.textures do
+        state.textures[index] = nil
     end
 end
 
-local function skin(button)
+local function skin(button, regions)
     local backpack = button == MainMenuBarBackpackButton
     local reagent = button == CharacterReagentBag0Slot
     local keyring = button == KeyRingButton
@@ -70,7 +80,7 @@ local function skin(button)
         or reagent and (equipped and "bag-reagent-border" or "bag-reagent-border-empty")
         or (equipped and "bag-border" or "bag-border-empty")
     local highlight = backpack and "bag-main-highlight" or "bag-border-highlight"
-    for index, texture in ipairs(textures(button)) do
+    for index, texture in ipairs(regions) do
         texture:ClearAllPoints()
         texture:SetAllPoints(button)
         texture:SetAtlas(index <= 2 and border or highlight)
@@ -103,12 +113,13 @@ local function prepare(button)
     local state = capture(button)
     state.shown = button:IsShown()
     state.icon = capture(button.icon)
-    state.icon.texture = button.icon:GetTexture()
-    state.icon.atlas = button.icon:GetAtlas()
-    state.icon.coords = { button.icon:GetTexCoord() }
+    captureArtwork(button.icon, state.icon)
     state.masked = {}
+    state.regions = {}
+    state.textures = {}
     buttons[button] = state
-    captureTextures(button, state)
+    readTextures(button, state.regions)
+    captureTextures(state)
     if button ~= MainMenuBarBackpackButton then
         local mask = masks[button]
         if not mask then
@@ -142,14 +153,14 @@ local function prepare(button)
     if not hooked[button] then
         hooked[button] = true
         hooksecurefunc(button, "UpdateTextures", function()
-            if active and buttons[button] and (not InCombatLockdown() or not button:IsProtected()) then
-                captureTextures(button, buttons[button])
+            local current = buttons[button]
+            if active and current and (not InCombatLockdown() or not button:IsProtected()) then
+                readTextures(button, current.regions)
+                captureTextures(current)
                 if button == KeyRingButton and (button.bagAtlas or button.bagIcon) then
-                    buttons[button].icon.texture = button.icon:GetTexture()
-                    buttons[button].icon.atlas = button.icon:GetAtlas()
-                    buttons[button].icon.coords = { button.icon:GetTexCoord() }
+                    captureArtwork(button.icon, current.icon)
                 end
-                skin(button)
+                skin(button, current.regions)
             end
         end)
     end
@@ -216,7 +227,9 @@ local function layout()
     local visible, fullLength, count = {}, 0, 0
     for _, button in MainMenuBarBagManager:EnumerateBagButtons() do
         prepare(button)
-        skin(button)
+        local regions = buttons[button].regions
+        readTextures(button, regions)
+        skin(button, regions)
         fullLength = fullLength
             + (bar:IsHorizontal() and button:GetWidth() or button:GetHeight())
             + (count > 0 and spacing or 0)
@@ -288,7 +301,8 @@ local function restoreStyle()
                 end
             end
         end
-        for texture, saved in pairs(state.textures) do
+        for _, saved in ipairs(state.textures) do
+            local texture = saved.region
             if saved.atlas then
                 texture:SetAtlas(saved.atlas)
             else

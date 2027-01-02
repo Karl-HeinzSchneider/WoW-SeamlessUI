@@ -311,6 +311,12 @@ function BetterGroupLootRollFrameMixin:OnUpdate(elapsed)
         timeLeft = preview.timeLeft
     elseif self.rollID then
         timeLeft = api.GetRollTimeLeft(self.rollID)
+        -- SetItem also calls OnUpdate(0) before the frame is added to the stack.
+        -- On a real update, drop expired rolls even if their cancellation was missed.
+        if elapsed > 0 and timeLeft <= 0 then
+            self.controller:RemoveFrame(self)
+            return
+        end
     else
         return
     end
